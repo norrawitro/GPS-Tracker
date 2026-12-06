@@ -165,7 +165,33 @@ public class MainActivity extends Activity {
 
     private void emitPendingAsk() {
         String pend = TrackingService.prefs(this).getString("pending", null);
+        if (pend != null && pend.contains("\"looking\":true")) return; // still naming it from the coordinates
         if (!locked && pend != null && TrackingService.recording(this)) emit("ask", pend);
+    }
+
+    /** A short message on the page (toast) if the app is on screen. */
+    static void notice(Context c, String msg) {
+        MainActivity a = visible;
+        if (a != null && a.pageReady && !a.locked) a.emit("warn", JSONObject.quote(msg));
+    }
+
+    /** Sends the saved places list to the page, if it is on screen (the places screen redraws when open). */
+    static void pushPlaces(Context c) {
+        MainActivity a = visible;
+        if (a != null && a.pageReady && !a.locked) a.emitPlaces();
+    }
+
+    private void emitPlaces() {
+        io.execute(() -> {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("places", PlacesDb.get(this).placesDetailed());
+                o.put("online", PlaceNamer.online(this));
+                emit("places", o.toString());
+            } catch (Exception e) {
+                emit("warn", JSONObject.quote("อ่านรายการสถานที่ไม่ได้"));
+            }
+        });
     }
 
     /** Sends the status-link settings and log to the page if the app is on screen. */
@@ -267,6 +293,37 @@ public class MainActivity extends Activity {
                 String err = AppLock.change(MainActivity.this, current, next);
                 if (err.isEmpty()) emitLock();
                 emit("pwChanged", JSONObject.quote(err));
+            });
+        }
+
+        // ---------- saved places: names found from coordinates ----------
+
+        /** Sends {places: [...], online} as the "places" event, and fills missing names now if online. */
+        @JavascriptInterface
+        public void listPlaces() {
+            if (locked) return;
+            emitPlaces();
+            PlaceNamer.retryMissing(MainActivity.this, false);
+        }
+
+        /** "ลองหาชื่ออีกครั้ง": look up missing names/addresses now. */
+        @JavascriptInterface
+        public void retryLookups() {
+            if (locked) return;
+            if (!PlaceNamer.online(MainActivity.this)) { emit("warn", JSONObject.quote("ไม่มีอินเทอร์เน็ต จะลองใหม่เองเมื่อออนไลน์")); return; }
+            PlaceNamer.retryMissing(MainActivity.this, true);
+            emit("warn", JSONObject.quote("กำลังหาชื่อจากพิกัด…"));
+        }
+
+        @JavascriptInterface
+        public void renamePlace(String id, String name) {
+            if (locked) return;
+            String clean = name == null ? "" : name.trim();
+            if (clean.isEmpty()) return;
+            io.execute(() -> {
+                try { PlacesDb.get(MainActivity.this).rename(Long.parseLong(id), clean); } catch (Exception ignored) {}
+                emitPlaces();
+                emitState();
             });
         }
 

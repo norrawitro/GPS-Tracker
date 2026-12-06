@@ -1,0 +1,19 @@
+# Step log: auto place names from lat/long (Owner order 2026-12-05, relayed by Manager cloud)
+# Format: date time | writer | status | step
+2026-12-06 | Claude | done   | Received the order from Manager cloud; asked the Owner first, since it came from another session. Owner replied "ตกลงทำได้เลย".
+2026-12-06 | Claude | done   | Read README.md, WORKLOG.md, git log. Places live in SQLite places.db table `places` (name, lat, lng, radius_m, first_saved). TrackingService asks "คุณอยู่ที่ไหน?" after N fixes at one unnamed spot.
+2026-12-06 | Claude | done   | Created branch claude/auto-place-names from main (ff125b2).
+2026-12-06 | Claude | done   | Chose the phone's built-in Android Geocoder (no API key, nothing secret in the repo). Google Maps Geocoding API needs a key, so not used. Nominatim's rules forbid heavy app use, so not used.
+2026-12-06 | Claude | done   | Added PlaceNamer.java: reverse geocoding in Thai (th_TH), 15 s limit, own thread, returns nothing when offline.
+2026-12-06 | Claude | done   | PlacesDb v4: new columns address, source (owner/auto/unknown), looked_up; upgrade keeps old rows (source null = owner). Backup saves and restores the new fields.
+2026-12-06 | Claude | done   | TrackingService: at the Nth fix at a new spot, look the name up first; ask "คุณอยู่ที่ไหน?" only when the lookup finds nothing. Dismissing saves the spot as "ยังไม่ทราบชื่อ (...)" so it is not asked again.
+2026-12-06 | Claude | done   | Retry: every fix (at most every 15 min, only when online) fills missing names and addresses. A name the Owner typed is never replaced; only its address is added.
+2026-12-06 | Claude | done   | New screen, button 7 "สถานที่ที่จำไว้" (dark theme): name, Thai address, source, times; rename; "หาชื่อที่ยังขาด". Renaming moves place reminders to the new name.
+2026-12-06 | Claude | done   | Updated popup/notification/modal texts to say the app finds the name itself when online.
+2026-12-06 | Claude | failed | First lint run: MissingPermission. The online check needs ACCESS_NETWORK_STATE. Without it the app would always think it is offline and never look up a name.
+2026-12-06 | Claude | done   | Added ACCESS_NETWORK_STATE (normal permission, no prompt). Lint: no new errors. The one left (ByteOrderMark, TrackLog.java) was there before, and CI does not run lint.
+2026-12-06 | Claude | done   | assembleDebug builds locally (Android SDK 35 installed in scratchpad, not committed).
+2026-12-06 | Claude | done   | Playwright UI test of button 7 with a mock bridge: dark, no sideways scroll, labels, rename, retry, old ask dialog. No JS errors.
+2026-12-06 | Claude | skip   | Not tested on a real phone (Geocoder results, Thai address, offline then online). Needs the Owner's phone.
+2026-12-06 | Claude | done   | Updated README.md (button 7, section "หาชื่อสถานที่จากพิกัด") and WORKLOG.md.
+2026-12-06 | Claude | done   | Pushed branch claude/auto-place-names and opened draft PR #14 (https://github.com/norrawitro/GPS-Tracker/pull/14). Not merged, no Release.

@@ -80,7 +80,9 @@ final class Backup {
             for (int i = 0; i < ps.length(); i++) {
                 JSONObject p = ps.getJSONObject(i);
                 if (db.addIfNew(p.getString("name"), p.getDouble("lat"), p.getDouble("lng"), p.optDouble("radiusM", 100),
-                        p.optString("firstSaved", TrackLog.stamp(System.currentTimeMillis())))) places++;
+                        p.optString("firstSaved", TrackLog.stamp(System.currentTimeMillis())),
+                        p.has("address") ? p.optString("address") : null, p.has("source") ? p.optString("source") : null,
+                        p.has("lookedUp") ? p.optString("lookedUp") : null)) places++;
             }
         }
         JSONArray existing = db.reminders();

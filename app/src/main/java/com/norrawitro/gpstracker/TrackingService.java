@@ -29,8 +29,9 @@ import java.util.concurrent.Executors;
 
 /**
  * Background GPS recording. While recording, an exact alarm wakes the service every interval to take one fix.
- * Every fix is written to the day's CSV; on every Nth fix the position is matched against saved places,
- * and when nothing is near, the person is asked "คุณอยู่ที่ไหน?".
+ * Every fix is written to the day's CSV and matched against saved places. After N fixes at one unnamed spot,
+ * the app names it from the coordinates by itself (PlaceNamer); only when that finds nothing (offline, no result)
+ * is the person asked "คุณอยู่ที่ไหน?".
  */
 public class TrackingService extends Service {
     static final String ACTION_START = "start";
@@ -352,6 +353,7 @@ public class TrackingService extends Service {
     private void onFix(long at, double lat, double lng) {
         io.execute(() -> Reminders.onFix(this, lat, lng)); // place reminders (issue #8)
         StatusLink.onFix(this); // looks for an owner command at most every few minutes
+        PlaceNamer.retryMissing(this, false); // fills names/addresses saved while offline, at most every 15 min
         SharedPreferences p = prefs(this);
         p.edit().putLong("lastAt", at)
                 .putLong("lastLat", Double.doubleToRawLongBits(lat)).putLong("lastLng", Double.doubleToRawLongBits(lng))
@@ -388,6 +390,34 @@ public class TrackingService extends Service {
             pend.put("at", at);
             pend.put("lat", lat);
             pend.put("lng", lng);
+            pend.put("looking", true); // name being looked up from the coordinates; the page does not ask yet
+            p.edit().putString("pending", pend.toString()).apply();
+        } catch (Exception ignored) {}
+        refresh();
+        PlaceNamer.lookupAsync(this, lat, lng, r -> onLookup(at, lat, lng, r));
+    }
+
+    /** The lookup for the stop that began asking at {@code at} finished (main thread). */
+    private void onLookup(long at, double lat, double lng, PlaceNamer.Result r) {
+        SharedPreferences p = prefs(this);
+        String raw = p.getString("pending", null);
+        try {
+            if (raw == null || new JSONObject(raw).getLong("at") != at) return; // answered, stopped or replaced meanwhile
+        } catch (Exception e) { return; }
+        if (r != null) {
+            PlacesDb.get(this).add(r.name, lat, lng, radiusM(this), TrackLog.stamp(at), r.address,
+                    PlaceNamer.SOURCE_AUTO, TrackLog.stamp(System.currentTimeMillis()));
+            p.edit().putString("lastPlace", r.name).remove("pending").putInt("count", 0).remove("anchorLat").remove("anchorLng").apply();
+            write(at, lat, lng, r.name);
+            MainActivity.notice(this, "ตั้งชื่อสถานที่จากพิกัดให้แล้ว: " + r.name);
+            MainActivity.pushPlaces(this);
+            refresh();
+            return;
+        }
+        // Nothing found (offline or no result): ask the person, as before.
+        try {
+            JSONObject pend = new JSONObject(raw);
+            pend.remove("looking");
             p.edit().putString("pending", pend.toString()).apply();
         } catch (Exception ignored) {}
         if (!MainActivity.askWhere(this)) {
@@ -412,10 +442,16 @@ public class TrackingService extends Service {
             double lat = pend.getDouble("lat"), lng = pend.getDouble("lng");
             String clean = name == null ? "" : name.trim();
             if (!clean.isEmpty()) {
-                PlacesDb.get(this).add(clean, lat, lng, radiusM(this), TrackLog.stamp(at));
+                PlacesDb.get(this).add(clean, lat, lng, radiusM(this), TrackLog.stamp(at)); // address filled in later
                 p.edit().putString("lastPlace", clean).apply();
+            } else {
+                // Closed without a name: keep the spot under a placeholder, so it is not asked again,
+                // and the name is looked up again once online (PlaceNamer.retryMissing).
+                PlacesDb.get(this).add(PlaceNamer.unknownName(lat, lng), lat, lng, radiusM(this), TrackLog.stamp(at),
+                        null, PlaceNamer.SOURCE_UNKNOWN, null);
             }
             write(at, lat, lng, clean);
+            MainActivity.pushPlaces(this);
         } catch (Exception ignored) {}
         p.edit().remove("pending").putInt("count", 0).remove("anchorLat").remove("anchorLng").apply();
         refresh();
@@ -515,7 +551,7 @@ public class TrackingService extends Service {
         Notification n = new Notification.Builder(this, CH_ASK)
                 .setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle("คุณอยู่ที่ไหน?")
-                .setContentText("พิมพ์ชื่อสถานที่แล้วกดบันทึก หรือปัดทิ้งเพื่อบันทึกแค่พิกัด")
+                .setContentText("หาชื่อจากพิกัดไม่ได้ (ไม่มีเน็ต?) พิมพ์ชื่อแล้วกดบันทึก หรือปัดทิ้ง แล้วแอปจะหาชื่อให้เองเมื่อมีเน็ต")
                 .setCategory(Notification.CATEGORY_REMINDER)
                 .setContentIntent(openApp(this))
                 .setDeleteIntent(dismissPi)
