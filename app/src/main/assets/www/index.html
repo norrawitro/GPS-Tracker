@@ -114,9 +114,15 @@ input[type=password]{width:100%;font:inherit;color:var(--ink);background:var(--b
 .rem.off{opacity:.55}
 .rem-main{display:flex;flex-direction:column;min-width:0;flex:1 1 180px}
 .rem-main b{overflow-wrap:anywhere}
-#vRemind{position:fixed;inset:0;z-index:40;border-radius:0;border:0;overflow-y:auto;
+#vPlaces,#vRemind{position:fixed;inset:0;z-index:40;border-radius:0;border:0;overflow-y:auto;
   padding-top:calc(16px + env(safe-area-inset-top,0px));padding-bottom:calc(24px + env(safe-area-inset-bottom,0px));
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.plc{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.plc b{overflow-wrap:anywhere}
+.plc .addr{font-size:.86rem;overflow-wrap:anywhere}
+.tag{display:inline-block;font:600 .72rem var(--f-display);padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
+.tag.unknown{background:var(--rec-soft);color:var(--warn)}
+.tag.owner{background:var(--bg);color:var(--muted);border:1px solid var(--line)}
 .sep{border:0;border-top:1px solid var(--line);margin:4px 0;width:100%}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:60;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:.9rem;max-width:calc(100% - 32px)}
 </style>
@@ -157,6 +163,7 @@ input[type=password]{width:100%;font:inherit;color:var(--ink);background:var(--b
     <button class="big" id="b4" type="button"><span class="n">ปุ่ม 4</span><span class="t">ตั้งค่า</span><span class="d">ความถี่ จำนวนครั้ง รัศมี</span></button>
     <button class="big" id="b5" type="button"><span class="n">ปุ่ม 5</span><span class="t">เตือนความจำ</span><span class="d">เตือนตามเวลาหรือสถานที่</span></button>
     <button class="big" id="b6" type="button" aria-pressed="false"><span class="n">ปุ่ม 6</span><span class="t">Speed alert</span><span class="d" id="b6d">ปิดอยู่</span></button>
+    <button class="big wide" id="b7" type="button"><span class="n">ปุ่ม 7</span><span class="t">สถานที่ที่จำไว้</span><span class="d">ชื่อและที่อยู่ที่หาจากพิกัดให้เอง แก้ชื่อได้</span></button>
   </div>
 
   <div class="card upd" id="updBanner" hidden>
@@ -197,6 +204,14 @@ input[type=password]{width:100%;font:inherit;color:var(--ink);background:var(--b
     <div><h2 id="fileName">-</h2><p class="small muted mono" id="fileFolder"></p></div>
     <p class="small muted" id="fileSummary"></p>
     <div class="tablewrap"><table><thead><tr><th>เวลา</th><th>ละติจูด / ลองจิจูด</th><th>สถานที่</th></tr></thead><tbody id="fileRows"></tbody></table></div>
+  </section>
+
+  <!-- SAVED PLACES (button 7): names found from coordinates, rename -->
+  <section id="vPlaces" class="card" hidden>
+    <div class="row" style="justify-content:space-between"><h2>สถานที่ที่จำไว้</h2><div class="row"><button class="btn" id="plRetry" type="button">หาชื่อที่ยังขาด</button><button class="x" type="button" data-sheet-close aria-label="ปิด">×</button></div></div>
+    <p class="small muted">เมื่ออยู่ที่ใหม่ครบจำนวนครั้งที่ตั้งไว้ แอปจะหาชื่อและที่อยู่จากพิกัดให้เอง (ใช้บริการหาที่อยู่ในตัวเครื่อง ต้องมีเน็ต) ถ้าหาไม่ได้จึงถาม "คุณอยู่ที่ไหน?" ชื่อที่ยังไม่ทราบจะหาใหม่เองเมื่อออนไลน์</p>
+    <p class="small" id="plOnline"></p>
+    <div class="tree" id="plList"></div>
   </section>
 
   <!-- SETTINGS (button 4) -->
@@ -372,7 +387,7 @@ input[type=password]{width:100%;font:inherit;color:var(--ink);background:var(--b
     <p class="small muted" id="askWhere">ยังไม่มีสถานที่ที่บันทึกไว้ใกล้จุดนี้</p>
     <div class="field"><label for="askName">ชื่อสถานที่</label><input type="text" id="askName" placeholder="พิมพ์ชื่อสถานที่" autocomplete="off" maxlength="120"></div>
     <div class="row"><button class="btn primary" id="askSave" type="button">บันทึก</button></div>
-    <p class="small muted">ปิดหน้าต่างนี้โดยไม่พิมพ์ชื่อ จะบันทึกแค่วันเวลาและพิกัด</p>
+    <p class="small muted">หาชื่อจากพิกัดไม่ได้ (อาจไม่มีเน็ต) ถ้าปิดโดยไม่พิมพ์ชื่อ แอปจะหาชื่อให้เองเมื่อมีเน็ต และเปลี่ยนชื่อได้ที่ปุ่ม 7</p>
   </div>
 </div>
 

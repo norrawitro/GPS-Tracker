@@ -31,7 +31,7 @@ public class PlacesDb extends SQLiteOpenHelper {
     }
 
     private PlacesDb(Context c) {
-        super(c, "places.db", null, 3);
+        super(c, "places.db", null, 4);
     }
 
     @Override
@@ -42,7 +42,10 @@ public class PlacesDb extends SQLiteOpenHelper {
                 "lat REAL NOT NULL," +            // ละติจูด
                 "lng REAL NOT NULL," +            // ลองจิจูด
                 "radius_m REAL NOT NULL," +       // รัศมีจับคู่ (เมตร)
-                "first_saved TEXT NOT NULL)");    // วันที่บันทึกครั้งแรก
+                "first_saved TEXT NOT NULL," +    // วันที่บันทึกครั้งแรก
+                "address TEXT," +                 // ที่อยู่จากพิกัด (reverse geocoding), null = not looked up yet
+                "source TEXT," +                  // owner | auto | unknown (null = owner, from before v4)
+                "looked_up TEXT)");               // when the name/address was found from the coordinates
         createReminders(db);
     }
 
@@ -70,6 +73,95 @@ public class PlacesDb extends SQLiteOpenHelper {
             db.execSQL("ALTER TABLE reminders ADD COLUMN pin_lng REAL");
             db.execSQL("ALTER TABLE reminders ADD COLUMN pin_radius REAL");
         }
+        if (oldV < 4) {
+            db.execSQL("ALTER TABLE places ADD COLUMN address TEXT");
+            db.execSQL("ALTER TABLE places ADD COLUMN source TEXT");
+            db.execSQL("ALTER TABLE places ADD COLUMN looked_up TEXT");
+        }
+    }
+
+    // ---------- names found from coordinates ----------
+
+    /** Every saved place with its address and where the name came from, newest first, for the places screen. */
+    public JSONArray placesDetailed() throws Exception {
+        JSONArray out = new JSONArray();
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT id, name, lat, lng, radius_m, first_saved, address, source, looked_up FROM places ORDER BY id DESC", null)) {
+            while (c.moveToNext()) {
+                JSONObject o = new JSONObject();
+                o.put("id", c.getLong(0));
+                o.put("name", c.getString(1));
+                o.put("lat", c.getDouble(2));
+                o.put("lng", c.getDouble(3));
+                o.put("radiusM", c.getDouble(4));
+                o.put("firstSaved", c.getString(5));
+                o.put("address", c.isNull(6) ? "" : c.getString(6));
+                o.put("source", c.isNull(7) ? PlaceNamer.SOURCE_OWNER : c.getString(7));
+                o.put("lookedUp", c.isNull(8) ? "" : c.getString(8));
+                out.put(o);
+            }
+        }
+        return out;
+    }
+
+    /** Places still missing a name (source unknown) or an address, in random order so a spot the geocoder never knows cannot block the rest. */
+    public JSONArray needLookup(int limit) throws Exception {
+        JSONArray out = new JSONArray();
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT id, lat, lng FROM places WHERE source='unknown' OR address IS NULL OR address='' ORDER BY RANDOM() LIMIT " + Math.max(1, limit), null)) {
+            while (c.moveToNext()) {
+                JSONObject o = new JSONObject();
+                o.put("id", c.getLong(0));
+                o.put("lat", c.getDouble(1));
+                o.put("lng", c.getDouble(2));
+                out.put(o);
+            }
+        }
+        return out;
+    }
+
+    /** Saves a lookup result: always the address; the name only when the place had none yet (never over the person's name). */
+    public void setLookup(long id, PlaceNamer.Result r, String at) {
+        String oldName = null, source = null;
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT name, source FROM places WHERE id=?", new String[]{String.valueOf(id)})) {
+            if (!c.moveToFirst()) return;
+            oldName = c.getString(0);
+            source = c.isNull(1) ? PlaceNamer.SOURCE_OWNER : c.getString(1);
+        }
+        ContentValues v = new ContentValues();
+        v.put("address", r.address);
+        v.put("looked_up", at);
+        if (PlaceNamer.SOURCE_UNKNOWN.equals(source)) {
+            v.put("name", r.name);
+            v.put("source", PlaceNamer.SOURCE_AUTO);
+        }
+        getWritableDatabase().update("places", v, "id=?", new String[]{String.valueOf(id)});
+        if (PlaceNamer.SOURCE_UNKNOWN.equals(source)) renameReminders(oldName, r.name);
+    }
+
+    /** The person renames a place. Place reminders on the old name follow, when no other point still carries it. */
+    public boolean rename(long id, String newName) {
+        String oldName;
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT name FROM places WHERE id=?", new String[]{String.valueOf(id)})) {
+            if (!c.moveToFirst()) return false;
+            oldName = c.getString(0);
+        }
+        ContentValues v = new ContentValues();
+        v.put("name", newName);
+        v.put("source", PlaceNamer.SOURCE_OWNER);
+        getWritableDatabase().update("places", v, "id=?", new String[]{String.valueOf(id)});
+        renameReminders(oldName, newName);
+        return true;
+    }
+
+    private void renameReminders(String oldName, String newName) {
+        if (oldName == null || oldName.equals(newName)) return;
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT COUNT(*) FROM places WHERE name=?", new String[]{oldName})) {
+            if (c.moveToFirst() && c.getInt(0) > 0) return; // another point still has the old name
+        }
+        ContentValues v = new ContentValues();
+        v.put("place", newName);
+        getWritableDatabase().update("reminders", v, "kind='place' AND pin_lat IS NULL AND place=?", new String[]{oldName});
     }
 
     // ---------- reminders ----------
@@ -158,7 +250,7 @@ public class PlacesDb extends SQLiteOpenHelper {
     /** Every saved point, for the backup file. */
     public JSONArray allPlaces() throws Exception {
         JSONArray out = new JSONArray();
-        try (Cursor c = getReadableDatabase().rawQuery("SELECT name, lat, lng, radius_m, first_saved FROM places ORDER BY id", null)) {
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT name, lat, lng, radius_m, first_saved, address, source, looked_up FROM places ORDER BY id", null)) {
             while (c.moveToNext()) {
                 JSONObject o = new JSONObject();
                 o.put("name", c.getString(0));
@@ -166,6 +258,9 @@ public class PlacesDb extends SQLiteOpenHelper {
                 o.put("lng", c.getDouble(2));
                 o.put("radiusM", c.getDouble(3));
                 o.put("firstSaved", c.getString(4));
+                if (!c.isNull(5)) o.put("address", c.getString(5));
+                if (!c.isNull(6)) o.put("source", c.getString(6));
+                if (!c.isNull(7)) o.put("lookedUp", c.getString(7));
                 out.put(o);
             }
         }
@@ -174,12 +269,16 @@ public class PlacesDb extends SQLiteOpenHelper {
 
     /** Adds a saved point unless one with the same name already sits within a metre of it. Returns true when added. */
     public boolean addIfNew(String name, double lat, double lng, double radiusM, String savedAt) {
+        return addIfNew(name, lat, lng, radiusM, savedAt, null, null, null);
+    }
+
+    public boolean addIfNew(String name, double lat, double lng, double radiusM, String savedAt, String address, String source, String lookedUp) {
         try (Cursor c = getReadableDatabase().rawQuery("SELECT lat, lng FROM places WHERE name=?", new String[]{name})) {
             while (c.moveToNext()) {
                 if (distanceM(lat, lng, c.getDouble(0), c.getDouble(1)) < 1) return false;
             }
         }
-        add(name, lat, lng, radiusM, savedAt);
+        add(name, lat, lng, radiusM, savedAt, address, source, lookedUp);
         return true;
     }
 
@@ -202,8 +301,16 @@ public class PlacesDb extends SQLiteOpenHelper {
         return false;
     }
 
+    /** A place the person named (address filled in later from the coordinates). */
     public void add(String name, double lat, double lng, double radiusM, String savedAt) {
+        add(name, lat, lng, radiusM, savedAt, null, PlaceNamer.SOURCE_OWNER, null);
+    }
+
+    public void add(String name, double lat, double lng, double radiusM, String savedAt, String address, String source, String lookedUp) {
         ContentValues v = new ContentValues();
+        v.put("address", address);
+        v.put("source", source);
+        v.put("looked_up", lookedUp);
         v.put("name", name);
         v.put("lat", lat);
         v.put("lng", lng);

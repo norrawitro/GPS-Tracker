@@ -182,3 +182,33 @@ Request: owner order relayed by Manager on 2026-11-15.
   worked out from the coordinates, so older files show distances too.
 - Straight lines between fixes are shorter than the road; a shorter capture interval (Settings) gets closer.
 - Not tested on a real phone yet.
+
+## 2026-12-06: name new places from their coordinates (reverse geocoding)
+
+**Owner (via Manager cloud):** stop asking "what is this place?" all the time. Look the place up from its lat/long and save the result with the place.
+
+### What changed
+- **`PlaceNamer` (new):** reverse geocoding with the phone's built-in Android Geocoder, in Thai (`th_TH`).
+  - No API key, nothing secret in the repo. Google's Geocoding API needs a key; Nominatim's rules do not allow regular app use. So neither is used.
+  - Each lookup runs on its own thread, gives up after 15 s, and skips straight to "no result" when there is no internet.
+- **New spot, after N fixes:** the app looks the name up first and saves the place as `auto`, with no question. It asks "คุณอยู่ที่ไหน?" only when the lookup finds nothing. While the lookup runs, the pending stop is marked `looking`, so the page does not open the question early.
+- **Closed without a name:** the spot is kept as "ยังไม่ทราบชื่อ (lat, lng)", source `unknown`, so it is not asked again. Before, nothing was saved.
+- **Retry:** at most every 15 minutes while recording, and only when online (or on "หาชื่อที่ยังขาด"), up to 20 places get filled in:
+  - `unknown` places get a name;
+  - places without an address get one;
+  - a name the owner typed is never replaced.
+- **`places` table v4:** new columns `address`, `source` (owner / auto / unknown), `looked_up`. Old rows read as `owner`. The backup saves and restores the new fields.
+- **Button 7 "สถานที่ที่จำไว้" (dark):** shows name, address, source, coordinates and times. Places can be renamed there; place reminders on the old name move to the new one.
+- **`ACCESS_NETWORK_STATE` added** (normal permission, no prompt). Lint flagged it: without it, the online check throws and the app would always think it is offline. `StatusLink`'s network field had the same hidden problem, and this fixes it too.
+
+### Checks
+- `assembleDebug` builds locally with SDK 35.
+- `lintDebug`: no new errors. The one left (`ByteOrderMark` in `TrackLog.java`) was there before, and CI does not run lint.
+- Browser test (Playwright, mock bridge, 360 px, phone in light mode):
+  - the places screen has a dark background and no sideways scrolling;
+  - all 3 source labels show, and the offline note shows;
+  - rename calls the bridge, and an empty rename does not;
+  - "หาชื่อที่ยังขาด" calls the bridge;
+  - the old "คุณอยู่ที่ไหน?" dialog still opens;
+  - no JS errors.
+- **Not tested:** a real phone (Geocoder results, Thai address quality, offline and back online), and the N-assistant broadcast. That code is unchanged.

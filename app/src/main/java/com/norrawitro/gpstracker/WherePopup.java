@@ -96,7 +96,7 @@ final class WherePopup {
         card.addView(input, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         TextView note = new TextView(ctx);
-        note.setText("กด \"ปิด\" โดยไม่พิมพ์ชื่อ จะบันทึกแค่วันเวลาและพิกัด");
+        note.setText("หาชื่อจากพิกัดไม่ได้ (อาจไม่มีเน็ต) กด \"ปิด\" โดยไม่พิมพ์ชื่อ แอปจะหาชื่อให้เองเมื่อมีเน็ต");
         note.setTextColor(muted);
         note.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         note.setPadding(0, dp(8), 0, dp(12));
