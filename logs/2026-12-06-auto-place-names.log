@@ -16,3 +16,4 @@
 2026-12-06 | Claude | done   | Playwright UI test of button 7 with a mock bridge: dark, no sideways scroll, labels, rename, retry, old ask dialog. No JS errors.
 2026-12-06 | Claude | skip   | Not tested on a real phone (Geocoder results, Thai address, offline then online). Needs the Owner's phone.
 2026-12-06 | Claude | done   | Updated README.md (button 7, section "หาชื่อสถานที่จากพิกัด") and WORKLOG.md.
+2026-12-06 | Claude | done   | Pushed branch claude/auto-place-names and opened draft PR #14 (https://github.com/norrawitro/GPS-Tracker/pull/14). Not merged, no Release.
