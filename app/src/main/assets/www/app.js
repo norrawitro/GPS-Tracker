@@ -57,8 +57,13 @@
       : `เปิด · เกิน ${lim} กม./ชม.` + (s.speedNow >= 0 ? ` · ตอนนี้ ${s.speedNow}` : "");
     $("b1d").textContent = on ? "หยุดจับพิกัดและการทำงานเบื้องหลัง" : "เริ่มจับพิกัดตามความถี่ที่ตั้งไว้";
     $("permCard").hidden = s.permission !== false || on;
-    const needPopup = s.overlay === false, needNotif = s.notifications === false;
+    const popupOn = s.alertPopup === true;
+    const needPopup = popupOn && s.overlay === false, needNotif = popupOn && s.notifications === false;
     $("popupCard").hidden = !(needPopup || needNotif);
+    if (document.activeElement !== $("aVoice")) $("aVoice").checked = s.alertVoice !== false;
+    if (document.activeElement !== $("aPopup")) $("aPopup").checked = popupOn;
+    $("popupPerms").hidden = !popupOn;
+    $("alertNote").textContent = s.alertVoice === false && !popupOn ? "ปิดทั้งสองอย่างอยู่: ถึงเวลาเตือนจะไม่มีเสียงและไม่มีอะไรขึ้นบนจอ" : "";
     $("popupAllow").hidden = !needPopup; $("notifAllow").hidden = !needNotif;
     $("popupText").textContent = needNotif && !needPopup ? "การแจ้งเตือนของแอปถูกปิดอยู่ ถ้าแอปอยู่เบื้องหลังจะไม่รู้ว่ามีคำถาม \"คุณอยู่ที่ไหน?\""
       : "ให้แอปเด้งหน้าต่างถามชื่อสถานที่ขึ้นกลางจอได้ แม้กำลังใช้แอปอื่นอยู่ ไม่อย่างนั้นจะมีแค่การแจ้งเตือนเล็ก ๆ ด้านบน";
@@ -92,6 +97,10 @@
     A.toggle();
   });
   $("openSettings").addEventListener("click", () => A && A.openAppSettings());
+  // Alert switches (owner order 2026-12-10): saved at once, no Save button needed.
+  ["aVoice", "aPopup"].forEach(id => $(id).addEventListener("change", () => {
+    if (A && A.setAlerts) A.setAlerts($("aVoice").checked, $("aPopup").checked);
+  }));
   ["popupAllow", "popupAllow2"].forEach(id => $(id).addEventListener("click", () => A && A.openOverlaySettings && A.openOverlaySettings()));
   ["notifAllow", "notifAllow2"].forEach(id => $(id).addEventListener("click", () => A && A.openNotificationSettings && A.openNotificationSettings()));
 

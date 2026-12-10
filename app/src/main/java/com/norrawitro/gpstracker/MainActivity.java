@@ -49,6 +49,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // Debug builds only: lets a test drive the page from a computer (Chrome DevTools). Never in the release APK.
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            android.webkit.WebView.setWebContentsDebuggingEnabled(true);
+        }
         TrackingService.ensureChannels(this);
         TrackingService.reconcile(this);
         io.execute(() -> Reminders.rescheduleAll(this)); // alarms are lost after a force stop
@@ -567,6 +571,17 @@ public class MainActivity extends Activity {
                 Reminders.cancel(MainActivity.this, rid);
                 PlacesDb.get(MainActivity.this).deleteReminder(rid);
                 listReminders();
+            });
+        }
+
+        /** Settings switches: read reminders aloud; show the box, notifications and the "คุณอยู่ที่ไหน?" question. */
+        @JavascriptInterface
+        public void setAlerts(boolean voice, boolean popup) {
+            if (locked) return;
+            main.post(() -> {
+                Voice.set(MainActivity.this, voice, popup);
+                TrackingService.alertsChanged(MainActivity.this);
+                emitState();
             });
         }
 
