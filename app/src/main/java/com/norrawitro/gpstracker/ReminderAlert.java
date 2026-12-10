@@ -25,8 +25,9 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * Shows a reminder: a box in the middle of the screen (over any app, when "display over other apps"
- * is allowed) with the reminder's text, a short bicycle-bell sound, and a notification as backup.
+ * Gives a reminder. By default (owner order 2026-12-10) a short bicycle bell and the text read aloud, with nothing on the
+ * screen. With "แสดงกล่องข้อความและการแจ้งเตือนบนจอ" on in Settings: also a box in the middle of the screen (over any
+ * app, when "display over other apps" is allowed) and a notification as backup.
  */
 final class ReminderAlert {
     private static final String CHANNEL = "reminder_v1";
@@ -35,11 +36,30 @@ final class ReminderAlert {
 
     private ReminderAlert() {}
 
+    /** The two switches in Settings decide how (Voice): spoken (default), on screen, both, or neither. */
     static void show(Context ctx, long id, String title, String text) {
         Context app = ctx.getApplicationContext();
-        Bell.ring();
-        notify(app, id, title, text);
-        MAIN.post(() -> showBox(app, title, text));
+        boolean voice = Voice.voiceOn(app), popup = Voice.popupOn(app);
+        if (voice) {
+            Bell.ring();
+            // After the bell (about 0.75 s), so the two do not talk over each other.
+            MAIN.postDelayed(() -> Voice.say(app, "เตือนความจำ. " + text), 900);
+        }
+        if (popup) {
+            notify(app, id, title, text);
+            MAIN.post(() -> showBox(app, title, text));
+        }
+    }
+
+    /** Removes a reminder box and reminder notifications that are still on the screen. */
+    static void clear(Context ctx) {
+        Context app = ctx.getApplicationContext();
+        MAIN.post(() -> hide(app));
+        NotificationManager nm = app.getSystemService(NotificationManager.class);
+        try {
+            for (android.service.notification.StatusBarNotification n : nm.getActiveNotifications())
+                if (CHANNEL.equals(n.getNotification().getChannelId())) nm.cancel(n.getId());
+        } catch (Exception ignored) {}
     }
 
     private static void notify(Context c, long id, String title, String text) {

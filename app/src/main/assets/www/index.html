@@ -37,6 +37,13 @@ p{margin:0}
 .mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
 .label{font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
 
+.switch{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;cursor:pointer}
+.switch .sw-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+.switch input{appearance:none;-webkit-appearance:none;flex:none;width:52px;height:30px;border-radius:999px;background:var(--line);position:relative;cursor:pointer;transition:background .2s;margin:0}
+.switch input::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--ink);transition:left .2s}
+.switch input:checked{background:var(--accent)}
+.switch input:checked::after{left:25px;background:var(--accent-ink)}
+.switch input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
 .status{border-width:2px}
 .status.on{border-color:var(--rec)}
@@ -276,9 +283,21 @@ input[type=password]{width:100%;font:inherit;color:var(--ink);background:var(--b
     <p class="status-line" id="sStatus"></p>
     <p class="small muted">ค่าใหม่ใช้ตั้งแต่รอบการบันทึกถัดไป ข้อมูลที่บันทึกไปแล้วไม่เปลี่ยน</p>
     <hr class="sep">
-    <h3>หน้าต่างถาม "คุณอยู่ที่ไหน?"</h3>
-    <p class="small" id="popupSetting">-</p>
-    <div class="row"><button class="btn" id="popupAllow2" type="button">ตั้งค่าแสดงทับแอปอื่น</button><button class="btn" id="notifAllow2" type="button">ตั้งค่าการแจ้งเตือน</button></div>
+    <h3>การเตือน</h3>
+    <label class="switch" for="aVoice">
+      <span class="sw-text"><span>เตือนด้วยเสียงพูด</span><span class="hint">เสียงกริ่งสั้น ๆ แล้วอ่านข้อความเตือนความจำออกเสียง</span></span>
+      <input type="checkbox" id="aVoice" role="switch" checked>
+    </label>
+    <label class="switch" for="aPopup">
+      <span class="sw-text"><span>แสดงกล่องข้อความและการแจ้งเตือนบนจอ</span><span class="hint">กล่องกลางจอ การแจ้งเตือนที่ต้องปัดทิ้ง และคำถาม "คุณอยู่ที่ไหน?" · ปิดอยู่: สถานที่ที่หาชื่อไม่ได้จะเก็บเป็น "ยังไม่ทราบชื่อ" แล้วหาชื่อให้เองเมื่อมีเน็ต</span></span>
+      <input type="checkbox" id="aPopup" role="switch">
+    </label>
+    <p class="status-line" id="alertNote"></p>
+    <p class="small muted">ขณะบันทึกการเดินทางหรือเปิด Speed alert ระบบ Android บังคับให้มีการแจ้งเตือน "กำลังบันทึกการเดินทาง" พร้อมไอคอนเล็กที่แถบบนเสมอ สวิตช์นี้ปิดไม่ได้ (Android 13 ขึ้นไปปัดทิ้งได้ การบันทึกยังทำงานต่อ)</p>
+    <div id="popupPerms" hidden>
+      <p class="small" id="popupSetting">-</p>
+      <div class="row"><button class="btn" id="popupAllow2" type="button">ตั้งค่าแสดงทับแอปอื่น</button><button class="btn" id="notifAllow2" type="button">ตั้งค่าการแจ้งเตือน</button></div>
+    </div>
 
     <hr class="sep">
     <h3>ให้แอปทำงานตลอด</h3>

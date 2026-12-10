@@ -112,6 +112,8 @@ public class TrackingService extends Service {
             o.put("places", PlacesDb.get(c).count());
             o.put("permission", hasLocationPermission(c));
             o.put("overlay", WherePopup.allowed(c));
+            o.put("alertVoice", Voice.voiceOn(c));
+            o.put("alertPopup", Voice.popupOn(c));
             o.put("notifications", c.getSystemService(NotificationManager.class).areNotificationsEnabled());
         } catch (Exception ignored) {}
         return o;
@@ -202,6 +204,17 @@ public class TrackingService extends Service {
         }
         // Sticky: if Android stops the service to free memory, it starts it again while recording or Speed alert is on.
         return START_STICKY;
+    }
+
+    /** The alert switches changed: with on-screen alerts off, take away what is still on the screen. */
+    static void alertsChanged(Context c) {
+        TrackingService s = instance;
+        if (!Voice.popupOn(c)) {
+            // Turned off: also take away what is already on the screen.
+            c.getSystemService(NotificationManager.class).cancel(NOTIF_ASK);
+            if (s != null && s.popup != null) s.main.post(s.popup::hide);
+            ReminderAlert.clear(c);
+        }
     }
 
     private void startAsForeground() {
@@ -420,6 +433,12 @@ public class TrackingService extends Service {
             pend.remove("looking");
             p.edit().putString("pending", pend.toString()).apply();
         } catch (Exception ignored) {}
+        if (!Voice.popupOn(this)) {
+            // Nothing pops up unless the person turned it on (owner order 2026-12-10): keep the spot as
+            // "ยังไม่ทราบชื่อ", the same as closing the question; it is named from its coordinates once online.
+            answer("");
+            return;
+        }
         if (!MainActivity.askWhere(this)) {
             // Rule 12 while the app is in the background: a floating window over any app, plus a notification.
             showAskNotification();

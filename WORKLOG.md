@@ -212,3 +212,30 @@ Request: owner order relayed by Manager on 2026-11-15.
   - the old "คุณอยู่ที่ไหน?" dialog still opens;
   - no JS errors.
 - **Not tested:** a real phone (Geocoder results, Thai address quality, offline and back online), and the N-assistant broadcast. That code is unchanged.
+
+## 2026-12-10: reminders by voice; nothing on the screen unless turned on
+
+Owner order: "อยากให้การแจ้งเตือนเป็นการแจ้งเตือนด้วยเสียง ไม่ต้องมีไอคอนเด้งขึ้นมาให้ลบหน้าจอ ทำสวิตซ์ปิดเปิดในตั้งค่า". Branch `claude/voice-alerts`, on top of PR #14 (`claude/auto-place-names`). Step log: `logs/2026-12-10-voice-alerts.log`.
+
+### What changed
+- **Settings › การเตือน**, two switches, saved at once:
+  - **เตือนด้วยเสียงพูด** (on by default): a short bicycle bell, then the reminder is read aloud in Thai (`Voice.java`, Android TextToSpeech, heard over music like a navigation voice).
+  - **แสดงกล่องข้อความและการแจ้งเตือนบนจอ** (off by default): the box in the middle of the screen, the reminder notification, and the question "คุณอยู่ที่ไหน?". Off, a spot that cannot be named from its coordinates is kept as "ยังไม่ทราบชื่อ" and named later (PR #14). Turning it off removes a box or reminder notification still showing.
+  - Both off: the page warns that reminders will make no sound and show nothing.
+- Speed alert is unchanged (it was already sound only).
+- Manifest: `<queries>` for the TTS engine (required on Android 11+).
+- Debug builds turn on WebView debugging so tests can drive the page. Release builds do not.
+
+### What Android does not allow
+- The "กำลังบันทึกการเดินทาง" notification and its small icon stay while recording or Speed alert is on: Android requires it for a foreground service. A minimum-importance channel was tried; Android raised it to low importance (measured on the emulator). Android 13+ lets the person swipe it away. Settings says this.
+
+### Checks
+- `assembleDebug` builds.
+- Emulator (Android 15, Google TTS), test driving the real page: 9/9.
+  - defaults voice on and popups off;
+  - with defaults, the test reminder shows no notification and no box, and Thai speech is synthesised (`Synthesis request for locale tha-THA`, audio usage NAVIGATION_GUIDANCE);
+  - popups on: notification on channel reminder_v1 and the box over the screen;
+  - both off: nothing at all;
+  - switches kept after restarting the app.
+- **Not tested:** a real phone, a real time or place reminder firing, the no-internet "ยังไม่ทราบชื่อ" path.
+
