@@ -129,6 +129,8 @@ public class TrackingService extends Service {
 
     static void stop(Context c) {
         AssistantLink.onStop(c);
+        Context app = c.getApplicationContext();
+        new Thread(() -> ShareFiles.onStop(app)).start();
         prefs(c).edit().putBoolean("recording", false).putInt("count", 0).remove("pending").putLong("nextAt", 0).apply();
         cancelAlarm(c);
         c.getSystemService(NotificationManager.class).cancel(NOTIF_ASK);
@@ -374,6 +376,8 @@ public class TrackingService extends Service {
 
         PlacesDb.Place near = PlacesDb.get(this).nearestWithin(lat, lng);
         AssistantLink.onFix(this, at, lat, lng, near); // arrive / leave events for N-assistant reminders
+        final String placeNow = near != null ? near.name : "";
+        io.execute(() -> ShareFiles.onFix(this, at, lat, lng, placeNow)); // plain files other apps can read
         if (near != null) {
             write(at, lat, lng, near.name);
             p.edit().putInt("count", 0).remove("anchorLat").remove("anchorLng").putString("lastPlace", near.name).apply();

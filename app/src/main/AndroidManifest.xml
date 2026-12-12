@@ -30,6 +30,7 @@
     <uses-permission android:name="com.norrawitro.gpstracker.permission.PLACE_EVENTS" />
     <queries>
         <package android:name="com.norrawitro.nassistant" />
+        <package android:name="com.norrawitro.nassistant.test" />
         <!-- Text-to-speech engine, for reading reminders aloud (Android 11+ hides it otherwise). -->
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />

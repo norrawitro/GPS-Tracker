@@ -149,6 +149,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        Context app = getApplicationContext();
+        new Thread(() -> ShareFiles.writeLists(app)).start(); // places or reminders may have changed
         if (visible == this) visible = null;
     }
 
