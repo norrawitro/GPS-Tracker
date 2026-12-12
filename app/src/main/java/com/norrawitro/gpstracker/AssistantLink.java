@@ -19,7 +19,8 @@ import org.json.JSONArray;
 final class AssistantLink {
     static final String ACTION = "com.norrawitro.gpstracker.PLACE_EVENT";
     static final String PERMISSION = "com.norrawitro.gpstracker.permission.PLACE_EVENTS";
-    static final String TARGET = "com.norrawitro.nassistant";
+    /** N-assistant and N-assistant Test (the beta that installs next to it). */
+    static final String[] TARGETS = {"com.norrawitro.nassistant", "com.norrawitro.nassistant.test"};
 
     private AssistantLink() {}
 
@@ -58,14 +59,18 @@ final class AssistantLink {
     }
 
     private static void send(Context c, String type, String place, long at, double lat, double lng) {
-        try {
-            Intent i = new Intent(ACTION).setPackage(TARGET)
-                    .putExtra("type", type).putExtra("place", place == null ? "" : place)
-                    .putExtra("at", at).putExtra("lat", lat).putExtra("lng", lng);
-            try { JSONArray names = PlacesDb.get(c).placeNames(); i.putExtra("places", names.toString()); } catch (Exception ignored) {}
-            c.sendBroadcast(i, PERMISSION);
-        } catch (Exception ignored) {
-            // N-assistant not installed, or an older version: nothing to do.
+        String names = null;
+        try { JSONArray a = PlacesDb.get(c).placeNames(); names = a.toString(); } catch (Exception ignored) {}
+        for (String target : TARGETS) {
+            try {
+                Intent i = new Intent(ACTION).setPackage(target)
+                        .putExtra("type", type).putExtra("place", place == null ? "" : place)
+                        .putExtra("at", at).putExtra("lat", lat).putExtra("lng", lng);
+                if (names != null) i.putExtra("places", names);
+                c.sendBroadcast(i, PERMISSION);
+            } catch (Exception ignored) {
+                // that app is not installed, or an older version: nothing to do.
+            }
         }
     }
 }
