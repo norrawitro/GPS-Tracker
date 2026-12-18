@@ -1,5 +1,19 @@
 # Work log
 
+## 2026-12-18: big number pad on the lock screen
+
+Request (relayed from the user): typing the password meant tapping the box and waiting for the keyboard; they want a large on-screen number pad instead.
+
+- The lock screen now opens on a 3×4 pad: 0-9, ⌫ (delete last) and ตกลง (unlock). Entered digits show as dots only. The pad does not focus any text box, so no keyboard opens.
+- Passwords can still contain letters (the rule stays "at least 4 characters", stored as before as a salted PBKDF2 hash). "รหัสมีตัวอักษร? ใช้แป้นพิมพ์แทน" switches to the old text box; the choice is remembered on the phone (localStorage) until switched back.
+- A wrong code clears the pad and shows the same message and try counter as before. The check still runs through `unlockAsync`; no Java changes.
+- Settings now notes that an all-digit password can be entered with the pad.
+- A hardware keyboard also works on the pad (digits, Backspace, Enter). On short screens the keys shrink so the pad fits.
+
+### Checks
+- jsdom test with a mock bridge: pad shown and text box not focused, 12 keys, masking, delete, wrong then right code, empty OK not sent, re-lock clears the entry, switching to the keyboard and back, letter password through the keyboard. No page errors.
+- Not yet tried on a phone.
+
 ## 2026-11-12: Reminders, freeze fix, resume after restart (issue #8)
 
 Request (relayed from the user): reminders that fire once per trigger; fix the app freezing; start again by itself after the phone restarts. Do not push to main until the user says so.
