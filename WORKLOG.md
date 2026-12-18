@@ -281,3 +281,23 @@ Request (Owner, relayed): finish PR #14. Review found three gaps; all fixed on t
 ### Checks
 - Java compiles only in CI here (no Android SDK in this session); the PR's build check runs on push.
 - Still not tested on a real phone.
+
+## 2026-12-12: plain files other apps can read; events also for N-assistant Test
+- **Asked:** the tracker should keep its data as plain files on the phone, so other apps can use it.
+- **Before:**
+  - Routes were already CSV files.
+  - Places and reminders were only in the app's private database.
+  - The live position went only to N-assistant prod.
+- **Now:**
+  - The app writes these files to `Documents/GPS-Track/share/`:
+    - `now.json`: on every fix, and when recording stops;
+    - `places.csv`;
+    - `reminders.csv`;
+    - `README.txt`.
+  - A file is rewritten only when its content changed.
+  - Arrive/leave/fix events also go to `com.norrawitro.nassistant.test`.
+- **Android 11+:** another app reads these files only after the owner grants it the `GPS-Track` folder once (SAF).
+- **N-assistant:** has the button "อ่านไฟล์จาก GPS-Tracker" for this (N-assistant branch improve/tracker-files).
+- **Checked:**
+  - Emulator: 12/12 (`tests/share-files-emulator.js`).
+  - Step log: `logs/2026-12-12-share-files.log`.

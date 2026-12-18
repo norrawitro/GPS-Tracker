@@ -1,0 +1,12 @@
+# Step log: plain files other apps can read + live events for N-assistant Test (Owner order 2026-12-12, Lenovo N-assistant session)
+# Format: date | writer | status | step
+2026-12-12 | Claude | done   | Owner: the tracker should keep its data as plain files on the phone so other apps can use them; then "ทำให้เสร็จ".
+2026-12-12 | Claude | done   | Checked what exists: routes already plain CSV (Documents/GPS-Track/YYYY/MM/DD); places + reminders only in private places.db; live position only as a broadcast to N-assistant prod.
+2026-12-12 | Claude | done   | Branch claude/share-files on top of claude/voice-alerts (PR #15), so one APK has #14 + #15 + this.
+2026-12-12 | Claude | done   | ShareFiles.java: Documents/GPS-Track/share/ now.json (every fix + on stop), places.csv, reminders.csv, README.txt. Rewritten only when the text changed. Written on each fix and when the app leaves the screen.
+2026-12-12 | Claude | done   | A fix still queued when recording stops does not write "recording": true over the stop (found on the emulator: slow place-name lookup ahead of it in the queue).
+2026-12-12 | Claude | done   | AssistantLink: events go to com.norrawitro.nassistant and com.norrawitro.nassistant.test; <queries> lists both (round 6 of the N-assistant tests: Test app got nothing).
+2026-12-12 | Claude | done   | N-assistant side (branch improve/tracker-files): beta uses this app's permission instead of declaring its own; button "อ่านไฟล์จาก GPS-Tracker" picks Documents/GPS-Track once and reads share/ + today's route.
+2026-12-12 | Claude | done   | Emulator (Android 15), tests/share-files-emulator.js: 12/12. Test app holds the permission, files written, place shows in now.json, Test app gets live events, folder picker opens at GPS-Track, Test app reads files, whereNow from the file, stop writes recording:false.
+2026-12-12 | Claude | note   | Test pitfall: uninstalling then installing at once let Android orphan the new install's files a moment later ("now (1).json"). The script waits 20 s after uninstalling. On a phone this only happens after a reinstall; readers take the newest now*.json.
+2026-12-12 | Claude | todo   | Not tested on a real phone. Not merged: merging to main publishes a release, the owner decides.
