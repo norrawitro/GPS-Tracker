@@ -114,6 +114,17 @@ body.sheet-open{overflow:hidden}
 .card.upd{border-color:var(--accent);background:var(--accent-soft);padding:12px 14px}
 .lock{position:fixed;inset:0;z-index:70;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 .lock .dialog{box-shadow:none;border:1px solid var(--line)}
+.pad-dots{display:flex;justify-content:center;align-items:center;gap:12px;min-height:44px;font:700 1.6rem var(--f-display);letter-spacing:2px}
+.pad-dots i{width:16px;height:16px;border-radius:50%;background:var(--ink);display:inline-block}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.pad-key{min-height:76px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);font:600 2rem var(--f-display);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}
+.pad-key:active{background:var(--accent-soft)}
+.pad-key.fn{font-size:1.7rem;color:var(--muted)}
+.pad-key.ok{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-size:1.3rem}
+.pad-key:disabled{opacity:.55}
+@media (max-height:620px){.pad-key{min-height:54px;font-size:1.6rem}.pad{gap:8px}}
+.lock{overflow-y:auto}
+.linkbtn{border:0;background:none;color:var(--accent);font:600 .9rem var(--f-display);padding:6px;cursor:pointer;align-self:center}
 input[type=password]{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .map{height:260px;border-radius:12px;border:1px solid var(--line);overflow:hidden;background:var(--bg)}
 .big.wide{grid-column:1/-1;min-height:72px}
@@ -181,9 +192,9 @@ input[type=password]{width:100%;font:inherit;color:var(--ink);background:var(--b
   </div>
 
   <div class="card warnc" id="popupCard" hidden>
-    <h2>เปิดหน้าต่างถาม "คุณอยู่ที่ไหน?"</h2>
-    <p class="small" id="popupText">ให้แอปเด้งหน้าต่างถามชื่อสถานที่ขึ้นกลางจอได้ แม้กำลังใช้แอปอื่นอยู่ ไม่อย่างนั้นจะมีแค่การแจ้งเตือนเล็ก ๆ ด้านบน</p>
-    <div class="row"><button class="btn primary" id="popupAllow" type="button">อนุญาตแสดงทับแอปอื่น</button><button class="btn" id="notifAllow" type="button" hidden>เปิดการแจ้งเตือน</button></div>
+    <h2>เปิดการแจ้งเตือนของแอป</h2>
+    <p class="small" id="popupText">การแจ้งเตือนของแอปถูกปิดอยู่ จะไม่เห็นการเตือนและคำถาม "คุณอยู่ที่ไหน?" ที่เลื่อนลงจากด้านบนจอ (เสียงพูดยังทำงาน)</p>
+    <div class="row"><button class="btn primary" id="notifAllow" type="button">เปิดการแจ้งเตือน</button></div>
   </div>
 
   <div class="card" id="permCard" hidden>
@@ -285,18 +296,18 @@ input[type=password]{width:100%;font:inherit;color:var(--ink);background:var(--b
     <hr class="sep">
     <h3>การเตือน</h3>
     <label class="switch" for="aVoice">
-      <span class="sw-text"><span>เตือนด้วยเสียงพูด</span><span class="hint">เสียงกริ่งสั้น ๆ แล้วอ่านข้อความเตือนความจำออกเสียง</span></span>
+      <span class="sw-text"><span>เตือนด้วยเสียงพูด</span><span class="hint">เสียงกริ่งสั้น ๆ แล้วอ่านรายละเอียดการเตือนออกเสียง ไม่ต้องหยิบมาอ่าน (เตือนความจำ คำถาม "คุณอยู่ที่ไหน?" และความเร็วของ Speed alert)</span></span>
       <input type="checkbox" id="aVoice" role="switch" checked>
     </label>
-    <label class="switch" for="aPopup">
-      <span class="sw-text"><span>แสดงกล่องข้อความและการแจ้งเตือนบนจอ</span><span class="hint">กล่องกลางจอ การแจ้งเตือนที่ต้องปัดทิ้ง และคำถาม "คุณอยู่ที่ไหน?" · ปิดอยู่: สถานที่ที่หาชื่อไม่ได้จะเก็บเป็น "ยังไม่ทราบชื่อ" แล้วหาชื่อให้เองเมื่อมีเน็ต</span></span>
-      <input type="checkbox" id="aPopup" role="switch">
+    <label class="switch" for="aBanner">
+      <span class="sw-text"><span>แสดงแจ้งเตือนด้านบนจอ</span><span class="hint">การเตือนเลื่อนลงจากด้านบนจอ ไม่มีกล่องกลางจอ · คำถาม "คุณอยู่ที่ไหน?" พิมพ์ชื่อในแจ้งเตือนได้ · ปิดอยู่: สถานที่ที่หาชื่อไม่ได้จะเก็บเป็น "ยังไม่ทราบชื่อ" แล้วหาชื่อให้เองเมื่อมีเน็ต</span></span>
+      <input type="checkbox" id="aBanner" role="switch" checked>
     </label>
     <p class="status-line" id="alertNote"></p>
     <p class="small muted">ขณะบันทึกการเดินทางหรือเปิด Speed alert ระบบ Android บังคับให้มีการแจ้งเตือน "กำลังบันทึกการเดินทาง" พร้อมไอคอนเล็กที่แถบบนเสมอ สวิตช์นี้ปิดไม่ได้ (Android 13 ขึ้นไปปัดทิ้งได้ การบันทึกยังทำงานต่อ)</p>
     <div id="popupPerms" hidden>
       <p class="small" id="popupSetting">-</p>
-      <div class="row"><button class="btn" id="popupAllow2" type="button">ตั้งค่าแสดงทับแอปอื่น</button><button class="btn" id="notifAllow2" type="button">ตั้งค่าการแจ้งเตือน</button></div>
+      <div class="row"><button class="btn" id="notifAllow2" type="button">ตั้งค่าการแจ้งเตือน</button></div>
     </div>
 
     <hr class="sep">
@@ -316,6 +327,7 @@ input[type=password]{width:100%;font:inherit;color:var(--ink);background:var(--b
     <div class="field" id="pwCurField" hidden><label for="pwCur">รหัสผ่านปัจจุบัน</label><input type="password" id="pwCur" autocomplete="current-password"></div>
     <div class="field"><label for="pwNew" id="pwNewLabel">รหัสผ่านใหม่ (อย่างน้อย 4 ตัว)</label><input type="password" id="pwNew" autocomplete="new-password"></div>
     <div class="field"><label for="pwNew2">ใส่รหัสผ่านใหม่อีกครั้ง</label><input type="password" id="pwNew2" autocomplete="new-password"></div>
+    <p class="small muted">ตั้งเป็นตัวเลขล้วน จะกดด้วยปุ่มตัวเลขใหญ่ตอนเปิดแอปได้ทันที</p>
     <div class="row">
       <button class="btn primary" id="pwSave" type="button">ตั้งรหัสผ่าน</button>
       <button class="btn" id="pwRemove" type="button" hidden>เอารหัสผ่านออก</button>
@@ -415,9 +427,21 @@ input[type=password]{width:100%;font:inherit;color:var(--ink);background:var(--b
   <div class="dialog">
     <h2 id="lockTitle">ใส่รหัสผ่านเพื่อเข้าแอป</h2>
     <p class="small muted">การบันทึกการเดินทางยังทำงานอยู่เบื้องหลังระหว่างที่แอปล็อก</p>
-    <div class="field"><label for="lockPw">รหัสผ่าน</label><input type="password" id="lockPw" autocomplete="current-password"></div>
-    <div class="row"><button class="btn primary" id="lockBtn" type="button">เข้าแอป</button></div>
+    <div id="lockPad">
+      <div class="pad-dots" id="lockDots" aria-live="polite" aria-label="ใส่แล้ว 0 ตัว"><span class="muted small">กดตัวเลขด้านล่าง</span></div>
+      <div class="pad" role="group" aria-label="ปุ่มตัวเลข">
+        <button type="button" class="pad-key" data-d="1">1</button><button type="button" class="pad-key" data-d="2">2</button><button type="button" class="pad-key" data-d="3">3</button>
+        <button type="button" class="pad-key" data-d="4">4</button><button type="button" class="pad-key" data-d="5">5</button><button type="button" class="pad-key" data-d="6">6</button>
+        <button type="button" class="pad-key" data-d="7">7</button><button type="button" class="pad-key" data-d="8">8</button><button type="button" class="pad-key" data-d="9">9</button>
+        <button type="button" class="pad-key fn" id="padDel" aria-label="ลบตัวสุดท้าย">⌫</button><button type="button" class="pad-key" data-d="0">0</button><button type="button" class="pad-key ok" id="padOk" aria-label="เข้าแอป">ตกลง</button>
+      </div>
+    </div>
+    <div id="lockKb" hidden>
+      <div class="field"><label for="lockPw">รหัสผ่าน</label><input type="password" id="lockPw" autocomplete="current-password"></div>
+      <div class="row"><button class="btn primary" id="lockBtn" type="button">เข้าแอป</button></div>
+    </div>
     <p class="status-line" id="lockStatus"></p>
+    <button type="button" class="linkbtn" id="lockMode">รหัสมีตัวอักษร? ใช้แป้นพิมพ์แทน</button>
   </div>
 </div>
 

@@ -398,7 +398,7 @@ final class StatusLink {
         p.put("location", TrackingService.hasLocationPermission(c));
         p.put("location_always", c.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED);
         p.put("notifications", c.getSystemService(NotificationManager.class).areNotificationsEnabled());
-        p.put("draw_over_apps", WherePopup.allowed(c));
+        p.put("draw_over_apps", android.provider.Settings.canDrawOverlays(c)); // no longer needed (no window over other apps)
         s.put("permissions", p);
 
         // data

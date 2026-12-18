@@ -576,12 +576,12 @@ public class MainActivity extends Activity {
             });
         }
 
-        /** Settings switches: read reminders aloud; show the box, notifications and the "คุณอยู่ที่ไหน?" question. */
+        /** Settings switches: read alerts aloud; show reminders and the "คุณอยู่ที่ไหน?" question as top notifications. */
         @JavascriptInterface
-        public void setAlerts(boolean voice, boolean popup) {
+        public void setAlerts(boolean voice, boolean banner) {
             if (locked) return;
             main.post(() -> {
-                Voice.set(MainActivity.this, voice, popup);
+                Voice.set(MainActivity.this, voice, banner);
                 TrackingService.alertsChanged(MainActivity.this);
                 emitState();
             });
@@ -736,18 +736,6 @@ public class MainActivity extends Activity {
                         .putExtra(Intent.EXTRA_STREAM, uri).putExtra(Intent.EXTRA_SUBJECT, name)
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 try { startActivity(Intent.createChooser(send, name)); } catch (Exception ignored) {}
-            });
-        }
-
-        /** "Display over other apps" setting, needed for the floating "คุณอยู่ที่ไหน?" window. */
-        @JavascriptInterface
-        public void openOverlaySettings() {
-            main.post(() -> {
-                try {
-                    startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
-                } catch (Exception e) {
-                    try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); } catch (Exception ignored) {}
-                }
             });
         }
 

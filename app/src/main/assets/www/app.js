@@ -57,18 +57,15 @@
       : `เปิด · เกิน ${lim} กม./ชม.` + (s.speedNow >= 0 ? ` · ตอนนี้ ${s.speedNow}` : "");
     $("b1d").textContent = on ? "หยุดจับพิกัดและการทำงานเบื้องหลัง" : "เริ่มจับพิกัดตามความถี่ที่ตั้งไว้";
     $("permCard").hidden = s.permission !== false || on;
-    const popupOn = s.alertPopup === true;
-    const needPopup = popupOn && s.overlay === false, needNotif = popupOn && s.notifications === false;
-    $("popupCard").hidden = !(needPopup || needNotif);
+    // Alerts (owner order 2026-12-18): a notification sliding down from the top plus the details spoken; no box mid-screen.
+    const bannerOn = s.alertBanner !== false;
+    const needNotif = bannerOn && s.notifications === false;
+    $("popupCard").hidden = !needNotif;
     if (document.activeElement !== $("aVoice")) $("aVoice").checked = s.alertVoice !== false;
-    if (document.activeElement !== $("aPopup")) $("aPopup").checked = popupOn;
-    $("popupPerms").hidden = !popupOn;
-    $("alertNote").textContent = s.alertVoice === false && !popupOn ? "ปิดทั้งสองอย่างอยู่: ถึงเวลาเตือนจะไม่มีเสียงและไม่มีอะไรขึ้นบนจอ" : "";
-    $("popupAllow").hidden = !needPopup; $("notifAllow").hidden = !needNotif;
-    $("popupText").textContent = needNotif && !needPopup ? "การแจ้งเตือนของแอปถูกปิดอยู่ ถ้าแอปอยู่เบื้องหลังจะไม่รู้ว่ามีคำถาม \"คุณอยู่ที่ไหน?\""
-      : "ให้แอปเด้งหน้าต่างถามชื่อสถานที่ขึ้นกลางจอได้ แม้กำลังใช้แอปอื่นอยู่ ไม่อย่างนั้นจะมีแค่การแจ้งเตือนเล็ก ๆ ด้านบน";
-    $("popupSetting").textContent = (s.overlay ? "เด้งหน้าต่างกลางจอได้แล้ว" : "ยังไม่ได้อนุญาตให้แสดงทับแอปอื่น จะเห็นแค่การแจ้งเตือน")
-      + (s.notifications === false ? " · การแจ้งเตือนถูกปิดอยู่" : "");
+    if (document.activeElement !== $("aBanner")) $("aBanner").checked = bannerOn;
+    $("popupPerms").hidden = !bannerOn;
+    $("alertNote").textContent = s.alertVoice === false && !bannerOn ? "ปิดทั้งสองอย่างอยู่: ถึงเวลาเตือนจะไม่มีเสียงและไม่มีอะไรขึ้นบนจอ" : "";
+    $("popupSetting").textContent = s.notifications === false ? "การแจ้งเตือนของแอปถูกปิดอยู่ จะไม่เห็นแจ้งเตือนด้านบน" : "แจ้งเตือนด้านบนเปิดใช้ได้";
     if (!$("mAsk").hidden && !s.pending) $("mAsk").hidden = true;
   }
   handlers.state = s => {
@@ -98,10 +95,9 @@
   });
   $("openSettings").addEventListener("click", () => A && A.openAppSettings());
   // Alert switches (owner order 2026-12-10): saved at once, no Save button needed.
-  ["aVoice", "aPopup"].forEach(id => $(id).addEventListener("change", () => {
-    if (A && A.setAlerts) A.setAlerts($("aVoice").checked, $("aPopup").checked);
+  ["aVoice", "aBanner"].forEach(id => $(id).addEventListener("change", () => {
+    if (A && A.setAlerts) A.setAlerts($("aVoice").checked, $("aBanner").checked);
   }));
-  ["popupAllow", "popupAllow2"].forEach(id => $(id).addEventListener("click", () => A && A.openOverlaySettings && A.openOverlaySettings()));
   ["notifAllow", "notifAllow2"].forEach(id => $(id).addEventListener("click", () => A && A.openNotificationSettings && A.openNotificationSettings()));
 
   // ---------- button 2 ----------
@@ -291,26 +287,71 @@
     $("pwCurField").hidden = !lockEnabled; $("pwRemove").hidden = !lockEnabled;
     $("pwSave").textContent = lockEnabled ? "เปลี่ยนรหัสผ่าน" : "ตั้งรหัสผ่าน";
   }
+  // Lock screen: a big on-screen number pad by default, so no keyboard has to open.
+  // Passwords may contain letters, so the keyboard stays one tap away; the choice is remembered.
+  let padEntry = "", lockChecking = false;
+  let lockKb = false;
+  try { lockKb = localStorage.getItem("lockMode") === "kb"; } catch (e) {}
+  function renderDots() {
+    const n = padEntry.length;
+    $("lockDots").innerHTML = n ? "<i></i>".repeat(Math.min(n, 12)) + (n > 12 ? ` +${n - 12}` : "") : '<span class="muted small">กดตัวเลขด้านล่าง</span>';
+    $("lockDots").setAttribute("aria-label", `ใส่แล้ว ${n} ตัว`);
+  }
+  function setLockMode(kb) {
+    lockKb = kb;
+    try { localStorage.setItem("lockMode", kb ? "kb" : "pad"); } catch (e) {}
+    $("lockPad").hidden = kb; $("lockKb").hidden = !kb;
+    $("lockMode").textContent = kb ? "ใช้ปุ่มตัวเลขแทน" : "รหัสมีตัวอักษร? ใช้แป้นพิมพ์แทน";
+    padEntry = ""; $("lockPw").value = ""; renderDots();
+    if (kb && !$("lockScreen").hidden) setTimeout(() => $("lockPw").focus(), 60);
+  }
+  function setChecking(on) {
+    lockChecking = on;
+    $("lockBtn").disabled = on;
+    document.querySelectorAll("#lockPad .pad-key").forEach(b => b.disabled = on);
+  }
+  function submitLock() {
+    if (!A || lockChecking) return;
+    const pw = lockKb ? $("lockPw").value : padEntry;
+    if (!pw) { $("lockStatus").textContent = "ใส่รหัสผ่านก่อน"; return; }
+    setChecking(true); $("lockStatus").textContent = "กำลังตรวจ…";
+    A.unlockAsync(pw); // answered by the "unlocked" event
+  }
+  document.querySelectorAll("#lockPad .pad-key[data-d]").forEach(b => b.addEventListener("click", () => {
+    if (lockChecking || padEntry.length >= 32) return;
+    padEntry += b.dataset.d; $("lockStatus").textContent = ""; renderDots();
+  }));
+  $("padDel").addEventListener("click", () => { if (!lockChecking) { padEntry = padEntry.slice(0, -1); renderDots(); } });
+  $("padOk").addEventListener("click", submitLock);
+  $("lockMode").addEventListener("click", () => setLockMode(!lockKb));
+  setLockMode(lockKb);
   handlers.lock = l => {
     lockEnabled = !!(l && l.enabled); renderPw();
     const show = !!(l && l.locked);
-    if (show && $("lockScreen").hidden) { $("lockPw").value = ""; $("lockStatus").textContent = ""; }
+    if (show && $("lockScreen").hidden) { $("lockPw").value = ""; padEntry = ""; renderDots(); $("lockStatus").textContent = ""; }
     $("lockScreen").hidden = !show;
-    if (show) { $("mAsk").hidden = true; $("mPlace").hidden = true; setTimeout(() => $("lockPw").focus(), 60); }
+    if (show) { $("mAsk").hidden = true; $("mPlace").hidden = true; if (lockKb) setTimeout(() => $("lockPw").focus(), 60); }
     else pullState();
   };
-  $("lockBtn").addEventListener("click", () => {
-    if (!A) return;
-    $("lockBtn").disabled = true; $("lockStatus").textContent = "กำลังตรวจ…";
-    A.unlockAsync($("lockPw").value); // answered by the "unlocked" event
-  });
+  $("lockBtn").addEventListener("click", submitLock);
   handlers.unlocked = err => {
-    $("lockBtn").disabled = false;
-    if (err) { $("lockStatus").textContent = err; $("lockPw").select(); return; }
-    $("lockScreen").hidden = true; $("lockPw").value = ""; $("lockStatus").textContent = "";
+    setChecking(false);
+    if (err) {
+      $("lockStatus").textContent = err;
+      if (lockKb) $("lockPw").select(); else { padEntry = ""; renderDots(); }
+      return;
+    }
+    $("lockScreen").hidden = true; $("lockPw").value = ""; padEntry = ""; renderDots(); $("lockStatus").textContent = "";
     pullState();
   };
-  $("lockPw").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) $("lockBtn").click(); });
+  $("lockPw").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) submitLock(); });
+  // A hardware or Bluetooth keyboard also works on the number pad.
+  document.addEventListener("keydown", e => {
+    if ($("lockScreen").hidden || lockKb) return;
+    if (/^[0-9]$/.test(e.key)) { const b = document.querySelector(`#lockPad .pad-key[data-d="${e.key}"]`); if (b) b.click(); }
+    else if (e.key === "Backspace") $("padDel").click();
+    else if (e.key === "Enter") submitLock();
+  });
   function savePw(remove) {
     if (!A) { $("pwStatus").textContent = "ใช้ได้เฉพาะในแอปบนมือถือ"; return; }
     const cur = $("pwCur").value, next = remove ? "" : $("pwNew").value;

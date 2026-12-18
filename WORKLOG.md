@@ -1,5 +1,34 @@
 # Work log
 
+## 2026-12-18: alerts as a notification from the top, details spoken
+
+Request (relayed from the user): no popup in the middle of the screen; a notification that slides down from the top is enough, and the app should speak the alert's details so they do not have to read it. Built on #15 (voice alerts).
+
+- **No window over other apps any more.** The reminder box and the "คุณอยู่ที่ไหน?" floating window (`WherePopup`) are removed, with the "display over other apps" permission and its settings buttons.
+- **Reminders:** a heads-up notification on a new high-importance channel `alert_v2` (vibrates, no system sound; the old `reminder_v1` channel is removed), plus the bicycle bell and the title and text read aloud in Thai.
+- **"คุณอยู่ที่ไหน?":** when the app is not on screen, a heads-up notification (new channel `where_v2`, high) with a box to type the name in, and the question spoken. With the app open it is still asked on the app's own page.
+- **Speed alert:** the beep-beep stays every 10 s; with voice on, the speed and the limit are also spoken, at most every 30 s.
+- **Settings › การเตือน:** "เตือนด้วยเสียงพูด" (on) and "แสดงแจ้งเตือนด้านบนจอ" (on, replaces #15's off-by-default box switch). Off: an unnamed spot is kept as "ยังไม่ทราบชื่อ" as before.
+- Thai voice: falls back to the phone's default language when no Thai voice is installed (from #15).
+
+### Checks
+- `node --check` on app.js; APK built by CI.
+- Not tried on a phone: heads-up look, Thai voice, a real reminder or speed alert.
+
+## 2026-12-18: big number pad on the lock screen
+
+Request (relayed from the user): typing the password meant tapping the box and waiting for the keyboard; they want a large on-screen number pad instead.
+
+- The lock screen now opens on a 3×4 pad: 0-9, ⌫ (delete last) and ตกลง (unlock). Entered digits show as dots only. The pad does not focus any text box, so no keyboard opens.
+- Passwords can still contain letters (the rule stays "at least 4 characters", stored as before as a salted PBKDF2 hash). "รหัสมีตัวอักษร? ใช้แป้นพิมพ์แทน" switches to the old text box; the choice is remembered on the phone (localStorage) until switched back.
+- A wrong code clears the pad and shows the same message and try counter as before. The check still runs through `unlockAsync`; no Java changes.
+- Settings now notes that an all-digit password can be entered with the pad.
+- A hardware keyboard also works on the pad (digits, Backspace, Enter). On short screens the keys shrink so the pad fits.
+
+### Checks
+- jsdom test with a mock bridge: pad shown and text box not focused, 12 keys, masking, delete, wrong then right code, empty OK not sent, re-lock clears the entry, switching to the keyboard and back, letter password through the keyboard. No page errors.
+- Not yet tried on a phone.
+
 ## 2026-11-12: Reminders, freeze fix, resume after restart (issue #8)
 
 Request (relayed from the user): reminders that fire once per trigger; fix the app freezing; start again by itself after the phone restarts. Do not push to main until the user says so.
@@ -239,6 +268,19 @@ Owner order: "อยากให้การแจ้งเตือนเป็
   - switches kept after restarting the app.
 - **Not tested:** a real phone, a real time or place reminder firing, the no-internet "ยังไม่ทราบชื่อ" path.
 
+## 2026-12-18: PR #14 review fixes (auto place names)
+
+Request (Owner, relayed): finish PR #14. Review found three gaps; all fixed on the same branch.
+1. **A stop could get stuck in "looking".** If Android stopped the app during the lookup (up to 15 s, the service sleeps between fixes), `pending` kept `looking:true` with no lookup running. The page never asked, and while `pending` was set no new spot was counted, so nothing more was named until recording was stopped and started.
+   Fix: `TrackingService` remembers which stop it is looking up (`lookingFor`). On the next fix, a stop still marked `looking` with no lookup running in this process is looked up again; it still falls back to asking when nothing is found.
+2. **A new stop's lookup could wait behind retries.** Both used one thread, and a retry batch is up to 20 places x 15 s, so the name or the question for a new stop could come about 5 minutes late.
+   Fix: retries run on their own thread (`PlaceNamer.retries`).
+3. **No time limit on Android 10-12.** Before Android 13 the geocoder call blocks with no limit of its own (minSdk is 29), so a hung call would hold every later lookup.
+   Fix: that call runs on a separate thread and is given up after 15 s.
+
+### Checks
+- Java compiles only in CI here (no Android SDK in this session); the PR's build check runs on push.
+- Still not tested on a real phone.
 
 ## 2026-12-12: plain files other apps can read; events also for N-assistant Test
 - **Asked:** the tracker should keep its data as plain files on the phone, so other apps can use it.
