@@ -12,12 +12,13 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * How the app tells the person about a reminder (owner order 2026-12-10): by voice, and no box or notification on the
- * screen unless they turn that on. Two switches in Settings:
+ * How the app tells the person about an alert (owner orders 2026-12-10 and 2026-12-18): never a box in the middle of
+ * the screen; a heads-up notification that slides down from the top, and the details read aloud. Two switches in Settings:
  * <ul>
- *   <li>{@code alertVoice} (on by default): a short bell, then the phone's text-to-speech reads the reminder in Thai.</li>
- *   <li>{@code alertPopup} (off by default): the box in the middle of the screen, the notification, and the
- *       "คุณอยู่ที่ไหน?" question. Off, a place the app cannot name is kept as "ยังไม่ทราบชื่อ" and named later.</li>
+ *   <li>{@code alertVoice} (on by default): a short bell, then the phone's text-to-speech reads the alert in Thai
+ *       (reminders, the "คุณอยู่ที่ไหน?" question, and Speed alert's speed).</li>
+ *   <li>{@code alertBanner} (on by default): the heads-up notification for reminders and the "คุณอยู่ที่ไหน?" question,
+ *       answered by typing in the notification. Off, a place the app cannot name is kept as "ยังไม่ทราบชื่อ" and named later.</li>
  * </ul>
  */
 final class Voice {
@@ -30,11 +31,11 @@ final class Voice {
     private Voice() {}
 
     static boolean voiceOn(Context c) { return TrackingService.prefs(c).getBoolean("alertVoice", true); }
-    static boolean popupOn(Context c) { return TrackingService.prefs(c).getBoolean("alertPopup", false); }
+    static boolean bannerOn(Context c) { return TrackingService.prefs(c).getBoolean("alertBanner", true); }
 
-    static void set(Context c, boolean voice, boolean popup) {
+    static void set(Context c, boolean voice, boolean banner) {
         SharedPreferences.Editor e = TrackingService.prefs(c).edit();
-        e.putBoolean("alertVoice", voice).putBoolean("alertPopup", popup).apply();
+        e.putBoolean("alertVoice", voice).putBoolean("alertBanner", banner).remove("alertPopup").apply();
     }
 
     /** Reads {@code text} aloud. The engine starts on first use; text said before it is ready waits for it. */

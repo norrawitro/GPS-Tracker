@@ -192,9 +192,9 @@ input[type=password]{width:100%;font:inherit;color:var(--ink);background:var(--b
   </div>
 
   <div class="card warnc" id="popupCard" hidden>
-    <h2>เปิดหน้าต่างถาม "คุณอยู่ที่ไหน?"</h2>
-    <p class="small" id="popupText">ให้แอปเด้งหน้าต่างถามชื่อสถานที่ขึ้นกลางจอได้ แม้กำลังใช้แอปอื่นอยู่ ไม่อย่างนั้นจะมีแค่การแจ้งเตือนเล็ก ๆ ด้านบน</p>
-    <div class="row"><button class="btn primary" id="popupAllow" type="button">อนุญาตแสดงทับแอปอื่น</button><button class="btn" id="notifAllow" type="button" hidden>เปิดการแจ้งเตือน</button></div>
+    <h2>เปิดการแจ้งเตือนของแอป</h2>
+    <p class="small" id="popupText">การแจ้งเตือนของแอปถูกปิดอยู่ จะไม่เห็นการเตือนและคำถาม "คุณอยู่ที่ไหน?" ที่เลื่อนลงจากด้านบนจอ (เสียงพูดยังทำงาน)</p>
+    <div class="row"><button class="btn primary" id="notifAllow" type="button">เปิดการแจ้งเตือน</button></div>
   </div>
 
   <div class="card" id="permCard" hidden>
@@ -296,18 +296,18 @@ input[type=password]{width:100%;font:inherit;color:var(--ink);background:var(--b
     <hr class="sep">
     <h3>การเตือน</h3>
     <label class="switch" for="aVoice">
-      <span class="sw-text"><span>เตือนด้วยเสียงพูด</span><span class="hint">เสียงกริ่งสั้น ๆ แล้วอ่านข้อความเตือนความจำออกเสียง</span></span>
+      <span class="sw-text"><span>เตือนด้วยเสียงพูด</span><span class="hint">เสียงกริ่งสั้น ๆ แล้วอ่านรายละเอียดการเตือนออกเสียง ไม่ต้องหยิบมาอ่าน (เตือนความจำ คำถาม "คุณอยู่ที่ไหน?" และความเร็วของ Speed alert)</span></span>
       <input type="checkbox" id="aVoice" role="switch" checked>
     </label>
-    <label class="switch" for="aPopup">
-      <span class="sw-text"><span>แสดงกล่องข้อความและการแจ้งเตือนบนจอ</span><span class="hint">กล่องกลางจอ การแจ้งเตือนที่ต้องปัดทิ้ง และคำถาม "คุณอยู่ที่ไหน?" · ปิดอยู่: สถานที่ที่หาชื่อไม่ได้จะเก็บเป็น "ยังไม่ทราบชื่อ" แล้วหาชื่อให้เองเมื่อมีเน็ต</span></span>
-      <input type="checkbox" id="aPopup" role="switch">
+    <label class="switch" for="aBanner">
+      <span class="sw-text"><span>แสดงแจ้งเตือนด้านบนจอ</span><span class="hint">การเตือนเลื่อนลงจากด้านบนจอ ไม่มีกล่องกลางจอ · คำถาม "คุณอยู่ที่ไหน?" พิมพ์ชื่อในแจ้งเตือนได้ · ปิดอยู่: สถานที่ที่หาชื่อไม่ได้จะเก็บเป็น "ยังไม่ทราบชื่อ" แล้วหาชื่อให้เองเมื่อมีเน็ต</span></span>
+      <input type="checkbox" id="aBanner" role="switch" checked>
     </label>
     <p class="status-line" id="alertNote"></p>
     <p class="small muted">ขณะบันทึกการเดินทางหรือเปิด Speed alert ระบบ Android บังคับให้มีการแจ้งเตือน "กำลังบันทึกการเดินทาง" พร้อมไอคอนเล็กที่แถบบนเสมอ สวิตช์นี้ปิดไม่ได้ (Android 13 ขึ้นไปปัดทิ้งได้ การบันทึกยังทำงานต่อ)</p>
     <div id="popupPerms" hidden>
       <p class="small" id="popupSetting">-</p>
-      <div class="row"><button class="btn" id="popupAllow2" type="button">ตั้งค่าแสดงทับแอปอื่น</button><button class="btn" id="notifAllow2" type="button">ตั้งค่าการแจ้งเตือน</button></div>
+      <div class="row"><button class="btn" id="notifAllow2" type="button">ตั้งค่าการแจ้งเตือน</button></div>
     </div>
 
     <hr class="sep">

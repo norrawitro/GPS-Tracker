@@ -1,0 +1,9 @@
+# Step log: alerts as a top notification with spoken details (Owner order 2026-12-18)
+# Format: date | writer | status | step
+2026-12-18 | Claude | done   | Owner asked: no popup mid-screen, a notification sliding down from the top is enough; speak the alert's details.
+2026-12-18 | Claude | done   | Removed WherePopup and the reminder box; SYSTEM_ALERT_WINDOW removed from the manifest.
+2026-12-18 | Claude | done   | ReminderAlert: heads-up notification on channel alert_v2 (HIGH) + bell + title and text spoken.
+2026-12-18 | Claude | done   | "คุณอยู่ที่ไหน?": heads-up notification on channel where_v2 (HIGH) with inline reply, question spoken.
+2026-12-18 | Claude | done   | Speed alert: speed spoken after the beep, at most every 30 s.
+2026-12-18 | Claude | done   | Settings switch "แสดงแจ้งเตือนด้านบนจอ" (pref alertBanner, default on) replaces alertPopup.
+2026-12-18 | Claude | todo   | Not tested on a real phone.

@@ -1,5 +1,20 @@
 # Work log
 
+## 2026-12-18: alerts as a notification from the top, details spoken
+
+Request (relayed from the user): no popup in the middle of the screen; a notification that slides down from the top is enough, and the app should speak the alert's details so they do not have to read it. Built on #15 (voice alerts).
+
+- **No window over other apps any more.** The reminder box and the "คุณอยู่ที่ไหน?" floating window (`WherePopup`) are removed, with the "display over other apps" permission and its settings buttons.
+- **Reminders:** a heads-up notification on a new high-importance channel `alert_v2` (vibrates, no system sound; the old `reminder_v1` channel is removed), plus the bicycle bell and the title and text read aloud in Thai.
+- **"คุณอยู่ที่ไหน?":** when the app is not on screen, a heads-up notification (new channel `where_v2`, high) with a box to type the name in, and the question spoken. With the app open it is still asked on the app's own page.
+- **Speed alert:** the beep-beep stays every 10 s; with voice on, the speed and the limit are also spoken, at most every 30 s.
+- **Settings › การเตือน:** "เตือนด้วยเสียงพูด" (on) and "แสดงแจ้งเตือนด้านบนจอ" (on, replaces #15's off-by-default box switch). Off: an unnamed spot is kept as "ยังไม่ทราบชื่อ" as before.
+- Thai voice: falls back to the phone's default language when no Thai voice is installed (from #15).
+
+### Checks
+- `node --check` on app.js; APK built by CI.
+- Not tried on a phone: heads-up look, Thai voice, a real reminder or speed alert.
+
 ## 2026-12-18: big number pad on the lock screen
 
 Request (relayed from the user): typing the password meant tapping the box and waiting for the keyboard; they want a large on-screen number pad instead.
