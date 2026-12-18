@@ -40,7 +40,7 @@ public class TrackingService extends Service {
     static final String KEY_REPLY = "place_name";
 
     private static final String CH_RUN = "tracking_v1";
-    static final String CH_ASK = "where_v1";
+    static final String CH_ASK = "where_v2";
     static final int NOTIF_RUN = 5100;
     static final int NOTIF_ASK = 5101;
     private static final long FIX_TIMEOUT_MS = 45_000;
@@ -53,7 +53,6 @@ public class TrackingService extends Service {
     /** The stop (its {@code at}) whose name is being looked up in this process; 0 when none. */
     private static volatile long lookingFor = 0;
     private PowerManager.WakeLock wake;
-    private WherePopup popup;
     private SpeedAlert speed;
     private boolean fixing;
 
@@ -113,7 +112,8 @@ public class TrackingService extends Service {
             o.put("pending", p.getString("pending", null) != null ? new JSONObject(p.getString("pending", "{}")) : JSONObject.NULL);
             o.put("places", PlacesDb.get(c).count());
             o.put("permission", hasLocationPermission(c));
-            o.put("overlay", WherePopup.allowed(c));
+            o.put("alertVoice", Voice.voiceOn(c));
+            o.put("alertBanner", Voice.bannerOn(c));
             o.put("notifications", c.getSystemService(NotificationManager.class).areNotificationsEnabled());
         } catch (Exception ignored) {}
         return o;
@@ -134,7 +134,6 @@ public class TrackingService extends Service {
         c.getSystemService(NotificationManager.class).cancel(NOTIF_ASK);
         TrackingService s = instance;
         if (s != null) {
-            if (s.popup != null) s.popup.hide();
             if (SpeedAlert.active(c)) s.startAsForeground(); // Speed alert still needs the service; just update its notification
             else s.stopSelf();
         }
@@ -175,7 +174,6 @@ public class TrackingService extends Service {
     public void onCreate() {
         super.onCreate();
         instance = this;
-        popup = new WherePopup(this);
         ensureChannels(this);
         startAsForeground();
     }
@@ -183,7 +181,6 @@ public class TrackingService extends Service {
     @Override
     public void onDestroy() {
         instance = null;
-        if (popup != null) popup.hide();
         if (speed != null) speed.stop();
         cancelAlarm(this);
         releaseWake();
@@ -204,6 +201,14 @@ public class TrackingService extends Service {
         }
         // Sticky: if Android stops the service to free memory, it starts it again while recording or Speed alert is on.
         return START_STICKY;
+    }
+
+    /** The alert switches changed: with the top notifications off, take away the ones still showing. */
+    static void alertsChanged(Context c) {
+        if (!Voice.bannerOn(c)) {
+            c.getSystemService(NotificationManager.class).cancel(NOTIF_ASK);
+            ReminderAlert.clear(c);
+        }
     }
 
     private void startAsForeground() {
@@ -445,12 +450,19 @@ public class TrackingService extends Service {
             pend.remove("looking");
             p.edit().putString("pending", pend.toString()).apply();
         } catch (Exception ignored) {}
-        if (!MainActivity.askWhere(this)) {
-            // Rule 12 while the app is in the background: a floating window over any app, plus a notification.
-            showAskNotification();
-            String detail = String.format(java.util.Locale.US, "ยังไม่มีสถานที่ที่บันทึกไว้ใกล้จุดนี้\n%.5f, %.5f · %s",
-                    lat, lng, TrackLog.stamp(at).substring(11, 16));
-            popup.show(detail, this::answer);
+        if (MainActivity.askWhere(this)) return; // the app is on screen: asked on its own page
+        if (!Voice.bannerOn(this)) {
+            // Top notifications turned off in Settings: keep the spot as "ยังไม่ทราบชื่อ", the same as closing the
+            // question; it is named from its coordinates once online.
+            answer("");
+            return;
+        }
+        // Rule 12 while the app is in the background (owner order 2026-12-18): no window in the middle of the screen.
+        // A heads-up notification slides down from the top with a box to type the name in, and the question is spoken.
+        showAskNotification(lat, lng, at);
+        if (Voice.voiceOn(this)) {
+            ReminderAlert.Bell.ring();
+            main.postDelayed(() -> Voice.say(this, "คุณอยู่ที่ไหน? หาชื่อสถานที่นี้จากพิกัดไม่ได้ พิมพ์ชื่อในแจ้งเตือนด้านบนได้เลย"), 900);
         }
     }
 
@@ -459,7 +471,6 @@ public class TrackingService extends Service {
         SharedPreferences p = prefs(this);
         String raw = p.getString("pending", null);
         getSystemService(NotificationManager.class).cancel(NOTIF_ASK);
-        if (popup != null) popup.hide();
         if (raw == null) return;
         try {
             JSONObject pend = new JSONObject(raw);
@@ -563,7 +574,7 @@ public class TrackingService extends Service {
 
     // ---------- "คุณอยู่ที่ไหน?" when the app is not on screen ----------
 
-    private void showAskNotification() {
+    private void showAskNotification(double lat, double lng, long at) {
         RemoteInput input = new RemoteInput.Builder(KEY_REPLY).setLabel("ชื่อสถานที่").build();
         PendingIntent replyPi = PendingIntent.getBroadcast(this, 2,
                 new Intent(this, CaptureReceiver.class).setAction(CaptureReceiver.ACTION_ANSWER),
@@ -577,7 +588,11 @@ public class TrackingService extends Service {
                 .setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle("คุณอยู่ที่ไหน?")
                 .setContentText("หาชื่อจากพิกัดไม่ได้ (ไม่มีเน็ต?) พิมพ์ชื่อแล้วกดบันทึก หรือปัดทิ้ง แล้วแอปจะหาชื่อให้เองเมื่อมีเน็ต")
+                .setStyle(new Notification.BigTextStyle().bigText(String.format(java.util.Locale.US,
+                        "หาชื่อจากพิกัดไม่ได้ (ไม่มีเน็ต?) พิมพ์ชื่อแล้วกดบันทึก หรือปัดทิ้ง แล้วแอปจะหาชื่อให้เองเมื่อมีเน็ต\n%.5f, %.5f · %s",
+                        lat, lng, TrackLog.stamp(at).substring(11, 16))))
                 .setCategory(Notification.CATEGORY_REMINDER)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setContentIntent(openApp(this))
                 .setDeleteIntent(dismissPi)
                 .addAction(reply)
@@ -602,9 +617,13 @@ public class TrackingService extends Service {
             nm.createNotificationChannel(ch);
         }
         if (nm.getNotificationChannel(CH_ASK) == null) {
-            NotificationChannel ch = new NotificationChannel(CH_ASK, "ถามชื่อสถานที่", NotificationManager.IMPORTANCE_HIGH);
-            ch.setDescription("ถามว่า \"คุณอยู่ที่ไหน?\" เมื่ออยู่ในที่ที่ยังไม่เคยบันทึก");
+            NotificationChannel ch = new NotificationChannel(CH_ASK, "ถามชื่อสถานที่ (แจ้งเตือนด้านบน)", NotificationManager.IMPORTANCE_HIGH);
+            ch.setDescription("ถามว่า \"คุณอยู่ที่ไหน?\" เมื่ออยู่ในที่ที่ยังไม่เคยบันทึก เลื่อนลงจากด้านบนจอ พิมพ์ชื่อในแจ้งเตือนได้");
+            ch.setSound(null, null); // the app plays its own bell and voice
+            ch.enableVibration(true);
             nm.createNotificationChannel(ch);
         }
+        try { if (nm.getNotificationChannel("where_v1") != null) nm.deleteNotificationChannel("where_v1"); } catch (Exception ignored) {}
+        ReminderAlert.ensureChannel(c);
     }
 }

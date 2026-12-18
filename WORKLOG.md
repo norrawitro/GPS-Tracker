@@ -1,5 +1,20 @@
 # Work log
 
+## 2026-12-18: alerts as a notification from the top, details spoken
+
+Request (relayed from the user): no popup in the middle of the screen; a notification that slides down from the top is enough, and the app should speak the alert's details so they do not have to read it. Built on #15 (voice alerts).
+
+- **No window over other apps any more.** The reminder box and the "คุณอยู่ที่ไหน?" floating window (`WherePopup`) are removed, with the "display over other apps" permission and its settings buttons.
+- **Reminders:** a heads-up notification on a new high-importance channel `alert_v2` (vibrates, no system sound; the old `reminder_v1` channel is removed), plus the bicycle bell and the title and text read aloud in Thai.
+- **"คุณอยู่ที่ไหน?":** when the app is not on screen, a heads-up notification (new channel `where_v2`, high) with a box to type the name in, and the question spoken. With the app open it is still asked on the app's own page.
+- **Speed alert:** the beep-beep stays every 10 s; with voice on, the speed and the limit are also spoken, at most every 30 s.
+- **Settings › การเตือน:** "เตือนด้วยเสียงพูด" (on) and "แสดงแจ้งเตือนด้านบนจอ" (on, replaces #15's off-by-default box switch). Off: an unnamed spot is kept as "ยังไม่ทราบชื่อ" as before.
+- Thai voice: falls back to the phone's default language when no Thai voice is installed (from #15).
+
+### Checks
+- `node --check` on app.js; APK built by CI.
+- Not tried on a phone: heads-up look, Thai voice, a real reminder or speed alert.
+
 ## 2026-12-18: big number pad on the lock screen
 
 Request (relayed from the user): typing the password meant tapping the box and waiting for the keyboard; they want a large on-screen number pad instead.
@@ -226,6 +241,32 @@ Request: owner order relayed by Manager on 2026-11-15.
   - the old "คุณอยู่ที่ไหน?" dialog still opens;
   - no JS errors.
 - **Not tested:** a real phone (Geocoder results, Thai address quality, offline and back online), and the N-assistant broadcast. That code is unchanged.
+
+## 2026-12-10: reminders by voice; nothing on the screen unless turned on
+
+Owner order: "อยากให้การแจ้งเตือนเป็นการแจ้งเตือนด้วยเสียง ไม่ต้องมีไอคอนเด้งขึ้นมาให้ลบหน้าจอ ทำสวิตซ์ปิดเปิดในตั้งค่า". Branch `claude/voice-alerts`, on top of PR #14 (`claude/auto-place-names`). Step log: `logs/2026-12-10-voice-alerts.log`.
+
+### What changed
+- **Settings › การเตือน**, two switches, saved at once:
+  - **เตือนด้วยเสียงพูด** (on by default): a short bicycle bell, then the reminder is read aloud in Thai (`Voice.java`, Android TextToSpeech, heard over music like a navigation voice).
+  - **แสดงกล่องข้อความและการแจ้งเตือนบนจอ** (off by default): the box in the middle of the screen, the reminder notification, and the question "คุณอยู่ที่ไหน?". Off, a spot that cannot be named from its coordinates is kept as "ยังไม่ทราบชื่อ" and named later (PR #14). Turning it off removes a box or reminder notification still showing.
+  - Both off: the page warns that reminders will make no sound and show nothing.
+- Speed alert is unchanged (it was already sound only).
+- Manifest: `<queries>` for the TTS engine (required on Android 11+).
+- Debug builds turn on WebView debugging so tests can drive the page. Release builds do not.
+
+### What Android does not allow
+- The "กำลังบันทึกการเดินทาง" notification and its small icon stay while recording or Speed alert is on: Android requires it for a foreground service. A minimum-importance channel was tried; Android raised it to low importance (measured on the emulator). Android 13+ lets the person swipe it away. Settings says this.
+
+### Checks
+- `assembleDebug` builds.
+- Emulator (Android 15, Google TTS), test driving the real page: 9/9.
+  - defaults voice on and popups off;
+  - with defaults, the test reminder shows no notification and no box, and Thai speech is synthesised (`Synthesis request for locale tha-THA`, audio usage NAVIGATION_GUIDANCE);
+  - popups on: notification on channel reminder_v1 and the box over the screen;
+  - both off: nothing at all;
+  - switches kept after restarting the app.
+- **Not tested:** a real phone, a real time or place reminder firing, the no-internet "ยังไม่ทราบชื่อ" path.
 
 ## 2026-12-18: PR #14 review fixes (auto place names)
 

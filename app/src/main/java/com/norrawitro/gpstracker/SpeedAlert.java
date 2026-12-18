@@ -14,14 +14,17 @@ import android.os.Looper;
  * Speed alert (owner order 2026-11-15): while it is on, GPS is read every second inside the tracking service, and a short
  * "beep-beep" plays when the speed is over the limit typed in Settings. Sound only: no text, no popup.
  * While still over the limit it beeps again every 10 seconds; after dropping to the limit or below, the next time over
- * beeps at once.
+ * beeps at once. With "เตือนด้วยเสียงพูด" on (owner order 2026-12-18) the speed is also spoken after the beep, at most
+ * every 30 seconds, so the driver hears the details without looking at the phone.
  */
 final class SpeedAlert implements LocationListener {
     static final long REPEAT_MS = 10_000;
+    static final long SPEAK_MS = 30_000;
 
     private final Context ctx;
     private boolean running;
     private long lastBeep;
+    private long lastSpoken;
     private long lastPush;
 
     SpeedAlert(Context ctx) { this.ctx = ctx; }
@@ -44,6 +47,7 @@ final class SpeedAlert implements LocationListener {
             lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, this, Looper.getMainLooper());
             running = true;
             lastBeep = 0;
+            lastSpoken = 0;
         } catch (SecurityException | IllegalArgumentException e) {
             TrackingService.prefs(ctx).edit().putString("speedError", "เปิด GPS ไม่ได้: " + e.getMessage()).apply();
         }
@@ -68,12 +72,21 @@ final class SpeedAlert implements LocationListener {
             if (now - lastBeep >= REPEAT_MS) {
                 lastBeep = now;
                 Beep.play();
+                if (Voice.voiceOn(ctx) && now - lastSpoken >= SPEAK_MS) {
+                    lastSpoken = now;
+                    Voice.say(ctx, spoken(kmh, lim));
+                }
             }
         } else {
             lastBeep = 0;
+            lastSpoken = 0;
         }
         TrackingService.prefs(ctx).edit().putInt("speedNow", kmh).apply();
         if (now - lastPush >= 2000) { lastPush = now; MainActivity.push(ctx); }
+    }
+
+    static String spoken(int kmh, int lim) {
+        return "ความเร็ว " + kmh + " กิโลเมตรต่อชั่วโมง เกินที่ตั้งไว้ " + lim;
     }
 
     @Override public void onProviderEnabled(String provider) {}

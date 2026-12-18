@@ -49,6 +49,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // Debug builds only: lets a test drive the page from a computer (Chrome DevTools). Never in the release APK.
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            android.webkit.WebView.setWebContentsDebuggingEnabled(true);
+        }
         TrackingService.ensureChannels(this);
         TrackingService.reconcile(this);
         io.execute(() -> Reminders.rescheduleAll(this)); // alarms are lost after a force stop
@@ -570,6 +574,17 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** Settings switches: read alerts aloud; show reminders and the "คุณอยู่ที่ไหน?" question as top notifications. */
+        @JavascriptInterface
+        public void setAlerts(boolean voice, boolean banner) {
+            if (locked) return;
+            main.post(() -> {
+                Voice.set(MainActivity.this, voice, banner);
+                TrackingService.alertsChanged(MainActivity.this);
+                emitState();
+            });
+        }
+
         @JavascriptInterface
         public void testReminder(String text) {
             ReminderAlert.show(MainActivity.this, 999, "ทดสอบการเตือน", text == null || text.isEmpty() ? "ตัวอย่างการเตือน" : text);
@@ -719,18 +734,6 @@ public class MainActivity extends Activity {
                         .putExtra(Intent.EXTRA_STREAM, uri).putExtra(Intent.EXTRA_SUBJECT, name)
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 try { startActivity(Intent.createChooser(send, name)); } catch (Exception ignored) {}
-            });
-        }
-
-        /** "Display over other apps" setting, needed for the floating "คุณอยู่ที่ไหน?" window. */
-        @JavascriptInterface
-        public void openOverlaySettings() {
-            main.post(() -> {
-                try {
-                    startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
-                } catch (Exception e) {
-                    try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); } catch (Exception ignored) {}
-                }
             });
         }
 

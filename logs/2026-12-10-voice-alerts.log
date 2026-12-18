@@ -1,0 +1,14 @@
+# Step log: spoken alerts, nothing on screen unless turned on (Owner order 2026-12-10, in the Lenovo N-assistant session)
+# Format: date | writer | status | step
+2026-12-10 | Claude | done   | Owner asked: reminders by voice; no box or notification to clear from the screen; switches in Settings to turn on-screen alerts back on or turn the sound off.
+2026-12-10 | Claude | done   | Read the alerts: ReminderAlert (box + notification + bicycle bell), "คุณอยู่ที่ไหน?" (WherePopup + notification + in-app dialog), Speed alert (beep only, unchanged).
+2026-12-10 | Claude | done   | Created branch claude/voice-alerts on top of claude/auto-place-names (PR #14, still a draft), so one APK has both.
+2026-12-10 | Claude | done   | Added Voice.java: Android TextToSpeech in Thai, usage "navigation guidance" (heard over music). Prefs alertVoice (default on), alertPopup (default off).
+2026-12-10 | Claude | done   | ReminderAlert: voice on = bell, then the text read aloud; popup on = box + notification as before. Turning popups off removes a box or reminder notification still showing.
+2026-12-10 | Claude | done   | TrackingService: popups off = no "คุณอยู่ที่ไหน?"; the spot is kept as "ยังไม่ทราบชื่อ" and named from its coordinates once online (PR #14).
+2026-12-10 | Claude | done   | Manifest: <queries> for android.intent.action.TTS_SERVICE (Android 11+ hides the speech engine otherwise).
+2026-12-10 | Claude | done   | Settings page: section "การเตือน" with two switches, saved at once (setAlerts bridge). Warning when both are off.
+2026-12-10 | Claude | done   | Debug builds only: WebView debugging on, so a test can drive the page.
+2026-12-10 | Claude | failed | Tried a minimum-importance channel to hide the recording icon. Emulator: Android raised it from MIN (mOriginalImp=1) to LOW (mImportance=2) for the foreground service. Removed; Settings says Android requires that notification while recording.
+2026-12-10 | Claude | done   | Emulator test (Android 15, Google TTS): 9/9. Defaults voice on / popups off; no notification and no box, Thai speech synthesised; popups on shows both; both off gives nothing; switches kept after restart.
+2026-12-10 | Claude | todo   | Not tested: a real phone (voice volume, Thai voice installed), a real time or place reminder firing, the "ยังไม่ทราบชื่อ" path with no internet.
