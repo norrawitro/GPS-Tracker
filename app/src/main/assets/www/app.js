@@ -76,12 +76,13 @@
   function pullState() { if (A) { try { handlers.state(JSON.parse(A.state())); } catch {} } }
 
   // ---------- views (buttons 3 and 4) ----------
-  const VIEWS = ["vFiles", "vFile", "vSettings", "vRemind"];
+  const VIEWS = ["vFiles", "vFile", "vSettings", "vRemind", "vPlaces"];
   function showView(id) {
     VIEWS.forEach(v => $(v).hidden = v !== id);
     document.body.classList.toggle("sheet-open", !!id);
     $("b3").setAttribute("aria-current", id === "vFiles" || id === "vFile" ? "page" : "false");
     $("b4").setAttribute("aria-current", id === "vSettings" ? "page" : "false");
+    $("b7").setAttribute("aria-current", id === "vPlaces" ? "page" : "false");
     if (id) setTimeout(() => $(id).scrollIntoView({ behavior: "smooth", block: "start" }), 30);
   }
 
@@ -126,7 +127,7 @@
     $("mAsk").hidden = true; if (A) A.answer(name); toast(`บันทึก "${name}" แล้ว`);
   });
   $("askClose").addEventListener("click", () => {
-    $("mAsk").hidden = true; if (A) A.answer(""); toast("บันทึกเฉพาะวันเวลาและพิกัด");
+    $("mAsk").hidden = true; if (A) A.answer(""); toast("บันทึกพิกัดไว้ จะหาชื่อจากพิกัดให้เองเมื่อมีเน็ต");
   });
   [["placeName", "placeSave"], ["askName", "askSave"]].forEach(([i, b]) => $(i).addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) $(b).click(); }));
 
@@ -322,6 +323,42 @@
   $("pwSave").addEventListener("click", () => savePw(false));
   $("pwRemove").addEventListener("click", () => savePw(true));
   if (A && A.lockEnabled) { lockEnabled = A.lockEnabled(); renderPw(); }
+
+  // ---------- button 7: saved places, names found from coordinates ----------
+  const SOURCE = {
+    auto: ['หาชื่อจากพิกัดให้เอง', ''],
+    owner: ['ตั้งชื่อเอง', 'owner'],
+    unknown: ['ยังหาชื่อไม่ได้ · จะลองใหม่เมื่อมีเน็ต', 'unknown'],
+  };
+  $("b7").addEventListener("click", () => {
+    showView("vPlaces");
+    $("plList").innerHTML = '<p class="small muted">กำลังโหลด…</p>';
+    if (A && A.listPlaces) A.listPlaces(); else handlers.places({ places: [], online: false });
+  });
+  handlers.places = d => {
+    const list = (d && d.places) || [];
+    $("plOnline").textContent = d && d.online ? "" : "ตอนนี้ไม่มีอินเทอร์เน็ต ชื่อที่ยังขาดจะหาให้เองเมื่อออนไลน์";
+    $("plOnline").className = d && d.online ? "small" : "small err";
+    if ($("plList").querySelector("input[data-plname]:focus")) return; // do not wipe a rename being typed
+    $("plList").innerHTML = list.length ? list.map(p => {
+      const src = SOURCE[p.source] || SOURCE.owner;
+      return `<div class="plc">
+        <div class="row" style="justify-content:space-between"><b>${esc(p.name)}</b><span class="tag ${src[1]}">${esc(src[0])}</span></div>
+        <span class="addr">${p.address ? esc(p.address) : '<span class="muted">ยังไม่มีที่อยู่</span>'}</span>
+        <span class="small muted mono">${(+p.lat).toFixed(5)}, ${(+p.lng).toFixed(5)} · รัศมี ${Math.round(p.radiusM)} ม.</span>
+        <span class="small muted">บันทึก ${esc(p.firstSaved)}${p.lookedUp ? ` · หาที่อยู่เมื่อ ${esc(p.lookedUp)}` : ""}</span>
+        <div class="row"><input type="text" maxlength="60" data-plname="${p.id}" aria-label="ชื่อใหม่ของ ${esc(p.name)}" placeholder="ชื่อใหม่" style="flex:1 1 160px;width:auto">
+        <button class="btn" type="button" data-plsave="${p.id}">เปลี่ยนชื่อ</button></div></div>`;
+    }).join("") : '<div class="empty">ยังไม่มีสถานที่ที่จำไว้</div>';
+  };
+  $("plList").addEventListener("click", e => {
+    const id = e.target.dataset.plsave; if (!id) return;
+    const inp = $("plList").querySelector(`input[data-plname="${id}"]`), name = inp ? inp.value.trim() : "";
+    if (!name) { if (inp) inp.focus(); toast("พิมพ์ชื่อใหม่ก่อน"); return; }
+    if (!A) { toast("ใช้ได้เฉพาะในแอปบนมือถือ"); return; }
+    inp.value = ""; inp.blur(); A.renamePlace(id, name); toast(`เปลี่ยนชื่อเป็น "${name}" แล้ว`);
+  });
+  $("plRetry").addEventListener("click", () => { if (A && A.retryLookups) A.retryLookups(); else toast("ใช้ได้เฉพาะในแอปบนมือถือ"); });
 
   // ---------- button 5: reminders (issue #8) ----------
   let reminderPlaces = [];
