@@ -50,6 +50,8 @@ public class TrackingService extends Service {
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
+    /** The stop (its {@code at}) whose name is being looked up in this process; 0 when none. */
+    private static volatile long lookingFor = 0;
     private PowerManager.WakeLock wake;
     private WherePopup popup;
     private SpeedAlert speed;
@@ -379,8 +381,10 @@ public class TrackingService extends Service {
             p.edit().putInt("count", 0).remove("anchorLat").remove("anchorLng").putString("lastPlace", near.name).apply();
             return;
         }
-        if (p.getString("pending", null) != null) { // already asking about this stop
+        String pendRaw = p.getString("pending", null);
+        if (pendRaw != null) { // already asking about this stop
             write(at, lat, lng, "");
+            resumeLostLookup(pendRaw);
             return;
         }
         // Still at the same unnamed spot, or somewhere new?
@@ -407,11 +411,32 @@ public class TrackingService extends Service {
             p.edit().putString("pending", pend.toString()).apply();
         } catch (Exception ignored) {}
         refresh();
+        startLookup(at, lat, lng);
+    }
+
+    private void startLookup(long at, double lat, double lng) {
+        lookingFor = at;
         PlaceNamer.lookupAsync(this, lat, lng, r -> onLookup(at, lat, lng, r));
+    }
+
+    /**
+     * A stop still marked "looking" with no lookup running in this process: Android stopped the app
+     * between fixes. Without this, the stop would never be named or asked about, and no new spot would
+     * be counted while recording. Look it up again (it falls back to asking when nothing is found).
+     */
+    private void resumeLostLookup(String pendRaw) {
+        try {
+            JSONObject pend = new JSONObject(pendRaw);
+            if (!pend.optBoolean("looking", false)) return;
+            long pAt = pend.getLong("at");
+            if (lookingFor == pAt) return; // still running
+            startLookup(pAt, pend.getDouble("lat"), pend.getDouble("lng"));
+        } catch (Exception ignored) {}
     }
 
     /** The lookup for the stop that began asking at {@code at} finished (main thread). */
     private void onLookup(long at, double lat, double lng, PlaceNamer.Result r) {
+        if (lookingFor == at) lookingFor = 0;
         SharedPreferences p = prefs(this);
         String raw = p.getString("pending", null);
         try {

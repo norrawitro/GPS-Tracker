@@ -291,26 +291,71 @@
     $("pwCurField").hidden = !lockEnabled; $("pwRemove").hidden = !lockEnabled;
     $("pwSave").textContent = lockEnabled ? "เปลี่ยนรหัสผ่าน" : "ตั้งรหัสผ่าน";
   }
+  // Lock screen: a big on-screen number pad by default, so no keyboard has to open.
+  // Passwords may contain letters, so the keyboard stays one tap away; the choice is remembered.
+  let padEntry = "", lockChecking = false;
+  let lockKb = false;
+  try { lockKb = localStorage.getItem("lockMode") === "kb"; } catch (e) {}
+  function renderDots() {
+    const n = padEntry.length;
+    $("lockDots").innerHTML = n ? "<i></i>".repeat(Math.min(n, 12)) + (n > 12 ? ` +${n - 12}` : "") : '<span class="muted small">กดตัวเลขด้านล่าง</span>';
+    $("lockDots").setAttribute("aria-label", `ใส่แล้ว ${n} ตัว`);
+  }
+  function setLockMode(kb) {
+    lockKb = kb;
+    try { localStorage.setItem("lockMode", kb ? "kb" : "pad"); } catch (e) {}
+    $("lockPad").hidden = kb; $("lockKb").hidden = !kb;
+    $("lockMode").textContent = kb ? "ใช้ปุ่มตัวเลขแทน" : "รหัสมีตัวอักษร? ใช้แป้นพิมพ์แทน";
+    padEntry = ""; $("lockPw").value = ""; renderDots();
+    if (kb && !$("lockScreen").hidden) setTimeout(() => $("lockPw").focus(), 60);
+  }
+  function setChecking(on) {
+    lockChecking = on;
+    $("lockBtn").disabled = on;
+    document.querySelectorAll("#lockPad .pad-key").forEach(b => b.disabled = on);
+  }
+  function submitLock() {
+    if (!A || lockChecking) return;
+    const pw = lockKb ? $("lockPw").value : padEntry;
+    if (!pw) { $("lockStatus").textContent = "ใส่รหัสผ่านก่อน"; return; }
+    setChecking(true); $("lockStatus").textContent = "กำลังตรวจ…";
+    A.unlockAsync(pw); // answered by the "unlocked" event
+  }
+  document.querySelectorAll("#lockPad .pad-key[data-d]").forEach(b => b.addEventListener("click", () => {
+    if (lockChecking || padEntry.length >= 32) return;
+    padEntry += b.dataset.d; $("lockStatus").textContent = ""; renderDots();
+  }));
+  $("padDel").addEventListener("click", () => { if (!lockChecking) { padEntry = padEntry.slice(0, -1); renderDots(); } });
+  $("padOk").addEventListener("click", submitLock);
+  $("lockMode").addEventListener("click", () => setLockMode(!lockKb));
+  setLockMode(lockKb);
   handlers.lock = l => {
     lockEnabled = !!(l && l.enabled); renderPw();
     const show = !!(l && l.locked);
-    if (show && $("lockScreen").hidden) { $("lockPw").value = ""; $("lockStatus").textContent = ""; }
+    if (show && $("lockScreen").hidden) { $("lockPw").value = ""; padEntry = ""; renderDots(); $("lockStatus").textContent = ""; }
     $("lockScreen").hidden = !show;
-    if (show) { $("mAsk").hidden = true; $("mPlace").hidden = true; setTimeout(() => $("lockPw").focus(), 60); }
+    if (show) { $("mAsk").hidden = true; $("mPlace").hidden = true; if (lockKb) setTimeout(() => $("lockPw").focus(), 60); }
     else pullState();
   };
-  $("lockBtn").addEventListener("click", () => {
-    if (!A) return;
-    $("lockBtn").disabled = true; $("lockStatus").textContent = "กำลังตรวจ…";
-    A.unlockAsync($("lockPw").value); // answered by the "unlocked" event
-  });
+  $("lockBtn").addEventListener("click", submitLock);
   handlers.unlocked = err => {
-    $("lockBtn").disabled = false;
-    if (err) { $("lockStatus").textContent = err; $("lockPw").select(); return; }
-    $("lockScreen").hidden = true; $("lockPw").value = ""; $("lockStatus").textContent = "";
+    setChecking(false);
+    if (err) {
+      $("lockStatus").textContent = err;
+      if (lockKb) $("lockPw").select(); else { padEntry = ""; renderDots(); }
+      return;
+    }
+    $("lockScreen").hidden = true; $("lockPw").value = ""; padEntry = ""; renderDots(); $("lockStatus").textContent = "";
     pullState();
   };
-  $("lockPw").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) $("lockBtn").click(); });
+  $("lockPw").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) submitLock(); });
+  // A hardware or Bluetooth keyboard also works on the number pad.
+  document.addEventListener("keydown", e => {
+    if ($("lockScreen").hidden || lockKb) return;
+    if (/^[0-9]$/.test(e.key)) { const b = document.querySelector(`#lockPad .pad-key[data-d="${e.key}"]`); if (b) b.click(); }
+    else if (e.key === "Backspace") $("padDel").click();
+    else if (e.key === "Enter") submitLock();
+  });
   function savePw(remove) {
     if (!A) { $("pwStatus").textContent = "ใช้ได้เฉพาะในแอปบนมือถือ"; return; }
     const cur = $("pwCur").value, next = remove ? "" : $("pwNew").value;
