@@ -212,3 +212,17 @@ Request: owner order relayed by Manager on 2026-11-15.
   - the old "คุณอยู่ที่ไหน?" dialog still opens;
   - no JS errors.
 - **Not tested:** a real phone (Geocoder results, Thai address quality, offline and back online), and the N-assistant broadcast. That code is unchanged.
+
+## 2026-12-18: PR #14 review fixes (auto place names)
+
+Request (Owner, relayed): finish PR #14. Review found three gaps; all fixed on the same branch.
+1. **A stop could get stuck in "looking".** If Android stopped the app during the lookup (up to 15 s, the service sleeps between fixes), `pending` kept `looking:true` with no lookup running. The page never asked, and while `pending` was set no new spot was counted, so nothing more was named until recording was stopped and started.
+   Fix: `TrackingService` remembers which stop it is looking up (`lookingFor`). On the next fix, a stop still marked `looking` with no lookup running in this process is looked up again; it still falls back to asking when nothing is found.
+2. **A new stop's lookup could wait behind retries.** Both used one thread, and a retry batch is up to 20 places x 15 s, so the name or the question for a new stop could come about 5 minutes late.
+   Fix: retries run on their own thread (`PlaceNamer.retries`).
+3. **No time limit on Android 10-12.** Before Android 13 the geocoder call blocks with no limit of its own (minSdk is 29), so a hung call would hold every later lookup.
+   Fix: that call runs on a separate thread and is given up after 15 s.
+
+### Checks
+- Java compiles only in CI here (no Android SDK in this session); the PR's build check runs on push.
+- Still not tested on a real phone.

@@ -17,3 +17,8 @@
 2026-12-06 | Claude | skip   | Not tested on a real phone (Geocoder results, Thai address, offline then online). Needs the Owner's phone.
 2026-12-06 | Claude | done   | Updated README.md (button 7, section "หาชื่อสถานที่จากพิกัด") and WORKLOG.md.
 2026-12-06 | Claude | done   | Pushed branch claude/auto-place-names and opened draft PR #14 (https://github.com/norrawitro/GPS-Tracker/pull/14). Not merged, no Release.
+2026-12-18 | Claude | done   | Owner asked (relayed) to finish PR #14. Reviewed the branch: feature complete, CI build green, no review comments.
+2026-12-18 | Claude | done   | Fixed: stop stuck in "looking" after the app was stopped mid-lookup (TrackingService.resumeLostLookup).
+2026-12-18 | Claude | done   | Fixed: retries now on their own thread, so a new stop's lookup never waits behind them (PlaceNamer.retries).
+2026-12-18 | Claude | done   | Fixed: 15 s limit also on Android 10-12, where the old geocoder call has none.
+2026-12-18 | Claude | skip   | No Android SDK in this session; build checked by CI on the PR. Not merged; Owner decides.

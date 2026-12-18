@@ -18,6 +18,7 @@ import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -35,7 +36,11 @@ final class PlaceNamer {
 
     private static final long LOOKUP_TIMEOUT_MS = 15_000;
     private static final long RETRY_EVERY_MS = 15 * 60_000L;
+    // A new stop's lookup gets its own thread, so it never waits behind a batch of retries (up to 20 x 15 s).
     private static final ExecutorService net = Executors.newSingleThreadExecutor();
+    private static final ExecutorService retries = Executors.newSingleThreadExecutor();
+    // Runs the blocking pre-Android-13 geocoder call, so the 15 s limit holds there too.
+    private static final ExecutorService blocking = Executors.newCachedThreadPool();
     private static final Handler main = new Handler(Looper.getMainLooper());
 
     static final class Result {
@@ -80,7 +85,14 @@ final class PlaceNamer {
                 if (!done.await(LOOKUP_TIMEOUT_MS, TimeUnit.MILLISECONDS)) return null;
                 list = got.get();
             } else {
-                list = getFromLocationOld(g, lat, lng);
+                // Android 10-12: the old call blocks with no time limit of its own; bound it here.
+                Future<List<Address>> f = blocking.submit(() -> getFromLocationOld(g, lat, lng));
+                try {
+                    list = f.get(LOOKUP_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+                } catch (java.util.concurrent.TimeoutException e) {
+                    f.cancel(true);
+                    return null;
+                }
             }
             if (list == null || list.isEmpty()) return null;
             return fromAddress(list.get(0));
@@ -142,7 +154,7 @@ final class PlaceNamer {
         if (!force && now - p.getLong("lookupRetryAt", 0) < RETRY_EVERY_MS) return;
         if (!online(app)) return;
         p.edit().putLong("lookupRetryAt", now).apply();
-        net.execute(() -> {
+        retries.execute(() -> {
             int filled = 0;
             try {
                 PlacesDb db = PlacesDb.get(app);
